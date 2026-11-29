@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
     private var btnEngineSwitch: ImageView? = null
     private var speedDialGrid: GridLayout? = null
     private var btnBookmark: ImageView? = null
+    private var lastActiveTabId: String? = null
     private lateinit var drawerLayout: DrawerLayout
 
     private var suggestionsList: ListView? = null
@@ -239,6 +240,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
 
+        // Incognito Auto-Kill Fix
         if (!prefs.getBoolean("incognito_kill_v2_fixed", false)) {
             prefs.edit()
                 .putBoolean("incognito_kill", true)
@@ -257,10 +259,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        // Prevent WebView from restoring old state on app restart
         super.onCreate(if (TabManager.hasIncognitoTabs()) null else savedInstanceState)
         registerActivityTracker(application, this)
         setContentView(R.layout.activity_main)
 
+        // Initialize Databases
         dbHelper = HistoryDatabaseHelper(this)
         bookmarkDb = BookmarkDatabaseHelper(this)
         downloadDb = DownloadDatabaseHelper(this)
@@ -270,6 +274,7 @@ class MainActivity : AppCompatActivity() {
         selectedEngineIndex = prefs.getInt("default_search_engine", 0).coerceIn(0, searchEngines.lastIndex)
         trackerCount = prefs.getInt("tracker_count", 0)
 
+        // Bind UI Views
         drawerLayout = findViewById(R.id.drawer_layout)
         webView = findViewById(R.id.webview)
         addressBar = findViewById(R.id.address_bar)
@@ -284,6 +289,7 @@ class MainActivity : AppCompatActivity() {
         btnBookmark = findViewById(R.id.btn_bookmark)
         suggestionsList = findViewById(R.id.suggestions_list)
 
+        // Initialize Dock Controller
         dockController = DockController(
             this,
             bottomDock!!,
@@ -292,6 +298,7 @@ class MainActivity : AppCompatActivity() {
             webView
         )
 
+        // Setup All Features
         setupSuggestions()
         updateTrackerUI()
         updateTabCountUI()
@@ -301,11 +308,19 @@ class MainActivity : AppCompatActivity() {
         setupErrorPage()
         setupBackPressHandler()
 
+        // Load Saved Tabs from previous session (if any)
+        if (TabManager.tabsList.size <= 1) {
+            TabManager.loadTabsFromPrefs(this)
+        }
+        lastActiveTabId = TabManager.getActiveTab()?.id
+
         renderSpeedDials()
         checkAndClearCache()
         
+        // Handle incoming intents (Links, Widgets, etc.)
         handleIncomingIntent(intent)
 
+        // Register Screen Off Receiver (Incognito Auto-Kill)
         try {
             val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
             dm.registerDisplayListener(displayListener, screenOffCheckHandler)
@@ -1593,11 +1608,29 @@ class MainActivity : AppCompatActivity() {
 
         val activeTab = TabManager.getActiveTab()
         if (activeTab != null) {
+            // Check if user switched to a different tab
+            if (lastActiveTabId != null && lastActiveTabId != activeTab.id) {
+                // Save current WebView state to the OLD tab
+                val oldTab = TabManager.tabsList.find { it.id == lastActiveTabId }
+                if (oldTab != null && this::webView.isInitialized) {
+                    oldTab.webViewState = Bundle().also { webView.saveState(it) }
+                }
+            }
+
+            // If active tab is home, show homepage
             if (activeTab.url == "kryptos://home") {
                 showHomepageUI()
-            } else if (this::webView.isInitialized && webView.url != activeTab.url) {
-                loadUrlOrSearch(activeTab.url)
+            } else if (this::webView.isInitialized) {
+                if (activeTab.webViewState != null) {
+                    // Restore previous state (Prevents reloading)
+                    webView.restoreState(activeTab.webViewState)
+                } else if (webView.url != activeTab.url) {
+                    // Load URL if no state exists
+                    loadUrlOrSearch(activeTab.url)
+                }
             }
+            // Update the tracker
+            lastActiveTabId = activeTab.id
         }
         
         startTrackingTime()
@@ -1616,6 +1649,10 @@ class MainActivity : AppCompatActivity() {
 
         if (isScreenOffOrLocked() && shouldKillIncognito()) {
             executeIncognitoKillNow()
+        }
+
+        if (!isWipingAndKilling.get()) {
+            TabManager.saveTabsToPrefs(this)
         }
 
         super.onPause()
@@ -1841,47 +1878,17 @@ class MainActivity : AppCompatActivity() {
             super.onPageFinished(view, url)
             progressBar?.visibility = View.GONE
 
-            if (url != "about:blank" && url != null) {
-                val activeTab = TabManager.getActiveTab()
-                
-                if (activeTab?.url == "kryptos://home") {
-                    return
-                }
-
-                val title = view?.title ?: "New Tab"
-                TabManager.updateActiveTabTitle(title, url)
-
-                if (activeTab?.isIncognito != true) {
-                    val lowerUrl = url.lowercase()
-                    val isSearch = lowerUrl.contains("?q=") || lowerUrl.contains("&q=") || lowerUrl.contains("/search?") || lowerUrl.contains("?p=")
-                    if (!isSearch) {
-                        try {
-                            dbHelper.addHistory(title, url)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
-                }
-
-                try {
-                    if (bookmarkDb.isBookmarked(url)) {
-                        btnBookmark?.setImageResource(R.drawable.ic_star_filled)
-                    } else {
-                        btnBookmark?.setImageResource(R.drawable.ic_star_empty)
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-
-                if (this@MainActivity::dockController.isInitialized) {
-                    dockController.updatePillColor()
-                }
-                
-                startTrackingTime()
-                renderSpeedDials()
-                injectPasswordScripts() // Inject password scripts on every page finish
+            // FIX: Ignore blank pages and home screen to prevent bugs
+            if (url == "about:blank" || url == "kryptos://home" || url == null) {
+                return
             }
-        }
+
+            val activeTab = TabManager.getActiveTab()
+            if (activeTab?.url == "kryptos://home") {
+                return
+            }
+
+            val title = view?.title ?: "New Tab"
 
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
             super.onReceivedError(view, request, error)
