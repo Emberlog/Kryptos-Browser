@@ -77,7 +77,6 @@ class MainActivity : AppCompatActivity() {
     private var btnEngineSwitch: ImageView? = null
     private var speedDialGrid: GridLayout? = null
     private var btnBookmark: ImageView? = null
-    private var lastActiveTabId: String? = null
     private lateinit var drawerLayout: DrawerLayout
 
     private var suggestionsList: ListView? = null
@@ -88,6 +87,7 @@ class MainActivity : AppCompatActivity() {
     private val currentSuggestions = mutableListOf<String>()
     private var isUpdatingUrl = false
     private var isReaderMode = false
+    private var lastActiveTabId: String? = null
 
     private var lastFailedUrl: String? = null
     private lateinit var prefs: android.content.SharedPreferences
@@ -108,7 +108,6 @@ class MainActivity : AppCompatActivity() {
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var isImmersiveMode = false
 
-    // Incognito Auto-Kill State & Detection
     private val isWipingAndKilling = AtomicBoolean(false)
     private var userLeftViaHomeOrRecents = false
     private val screenOffCheckHandler = Handler(Looper.getMainLooper())
@@ -152,18 +151,13 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onActivityStarted(activity: Activity) {
-                    if (activity !is SplashActivity) {
-                        startedActivityCount++
-                    }
+                    if (activity !is SplashActivity) startedActivityCount++
                     applySecureStateToActivity(activity)
                 }
 
                 override fun onActivityResumed(activity: Activity) {
                     applySecureStateToActivity(activity)
-                    val main = currentMainRef?.get()
-                    if (main != null) {
-                        main.userLeftViaHomeOrRecents = false
-                    }
+                    currentMainRef?.get()?.userLeftViaHomeOrRecents = false
                 }
 
                 override fun onActivityPaused(activity: Activity) {
@@ -174,11 +168,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onActivityStopped(activity: Activity) {
-                    if (activity !is SplashActivity) {
-                        startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
-                    }
+                    if (activity !is SplashActivity) startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
                     val main = currentMainRef?.get() ?: return
-
                     if (startedActivityCount == 0 && !activity.isChangingConfigurations && main.shouldKillIncognito()) {
                         if (!main.userLeftViaHomeOrRecents || main.isScreenOffOrLocked()) {
                             main.executeIncognitoKillNow()
@@ -189,9 +180,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
-                    if (TabManager.hasIncognitoTabs()) {
-                        outState.clear()
-                    }
+                    if (TabManager.hasIncognitoTabs()) outState.clear()
                 }
 
                 override fun onActivityDestroyed(activity: Activity) {
@@ -202,17 +191,12 @@ class MainActivity : AppCompatActivity() {
 
         private fun applySecureStateToActivity(activity: Activity) {
             if (activity is SplashActivity) return
-            val hasIncognito = TabManager.hasIncognitoTabs()
-            if (hasIncognito) {
+            if (TabManager.hasIncognitoTabs()) {
                 activity.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    activity.setRecentsScreenshotEnabled(false)
-                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(false)
             } else {
                 activity.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    activity.setRecentsScreenshotEnabled(true)
-                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(true)
             }
         }
     }
@@ -230,9 +214,7 @@ class MainActivity : AppCompatActivity() {
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                if (shouldKillIncognito()) {
-                    executeIncognitoKillNow()
-                }
+                if (shouldKillIncognito()) executeIncognitoKillNow()
             }
         }
     }
@@ -240,12 +222,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
 
-        // Incognito Auto-Kill Fix
         if (!prefs.getBoolean("incognito_kill_v2_fixed", false)) {
-            prefs.edit()
-                .putBoolean("incognito_kill", true)
-                .putBoolean("incognito_kill_v2_fixed", true)
-                .commit()
+            prefs.edit().putBoolean("incognito_kill", true).putBoolean("incognito_kill_v2_fixed", true).commit()
         }
 
         if (intent?.getBooleanExtra("from_splash", false) == true) {
@@ -259,12 +237,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Prevent WebView from restoring old state on app restart
         super.onCreate(if (TabManager.hasIncognitoTabs()) null else savedInstanceState)
         registerActivityTracker(application, this)
         setContentView(R.layout.activity_main)
 
-        // Initialize Databases
         dbHelper = HistoryDatabaseHelper(this)
         bookmarkDb = BookmarkDatabaseHelper(this)
         downloadDb = DownloadDatabaseHelper(this)
@@ -274,7 +250,6 @@ class MainActivity : AppCompatActivity() {
         selectedEngineIndex = prefs.getInt("default_search_engine", 0).coerceIn(0, searchEngines.lastIndex)
         trackerCount = prefs.getInt("tracker_count", 0)
 
-        // Bind UI Views
         drawerLayout = findViewById(R.id.drawer_layout)
         webView = findViewById(R.id.webview)
         addressBar = findViewById(R.id.address_bar)
@@ -289,16 +264,8 @@ class MainActivity : AppCompatActivity() {
         btnBookmark = findViewById(R.id.btn_bookmark)
         suggestionsList = findViewById(R.id.suggestions_list)
 
-        // Initialize Dock Controller
-        dockController = DockController(
-            this,
-            bottomDock!!,
-            findViewById(R.id.pill_container),
-            findViewById(R.id.pill_view),
-            webView
-        )
+        dockController = DockController(this, bottomDock!!, findViewById(R.id.pill_container), findViewById(R.id.pill_view), webView)
 
-        // Setup All Features
         setupSuggestions()
         updateTrackerUI()
         updateTabCountUI()
@@ -308,7 +275,6 @@ class MainActivity : AppCompatActivity() {
         setupErrorPage()
         setupBackPressHandler()
 
-        // Load Saved Tabs from previous session (if any)
         if (TabManager.tabsList.size <= 1) {
             TabManager.loadTabsFromPrefs(this)
         }
@@ -317,16 +283,12 @@ class MainActivity : AppCompatActivity() {
         renderSpeedDials()
         checkAndClearCache()
         
-        // Handle incoming intents (Links, Widgets, etc.)
         handleIncomingIntent(intent)
 
-        // Register Screen Off Receiver (Incognito Auto-Kill)
         try {
             val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
             dm.registerDisplayListener(displayListener, screenOffCheckHandler)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        } catch (e: Exception) { e.printStackTrace() }
 
         val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -366,7 +328,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     
                     TabManager.updateActiveTabTitle(url, url)
-                    
                     webView.visibility = View.VISIBLE
                     webView.loadUrl(url)
                 }
@@ -403,9 +364,7 @@ class MainActivity : AppCompatActivity() {
             val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
             val display = dm.getDisplay(Display.DEFAULT_DISPLAY)
             display == null || display.state == Display.STATE_ON
-        } catch (e: Exception) {
-            true
-        }
+        } catch (e: Exception) { true }
     }
 
     private fun isScreenOffOrLocked(): Boolean {
@@ -434,30 +393,23 @@ class MainActivity : AppCompatActivity() {
     private fun stopTrackingTime() {
         if (sessionStartTime > 0 && currentSessionDomain != null) {
             val durationSec = (System.currentTimeMillis() - sessionStartTime) / 1000
-            if (durationSec >= 5) {
-                if (TabManager.getActiveTab()?.isIncognito != true) {
-                    val title = webView.title ?: currentSessionDomain!!
-                    val url = webView.url ?: "https://$currentSessionDomain"
-                    smartDbHelper.recordVisit(currentSessionDomain!!, title, url, durationSec)
-                }
+            if (durationSec >= 5 && TabManager.getActiveTab()?.isIncognito != true) {
+                val title = webView.title ?: currentSessionDomain!!
+                val url = webView.url ?: "https://$currentSessionDomain"
+                smartDbHelper.recordVisit(currentSessionDomain!!, title, url, durationSec)
             }
             sessionStartTime = 0L
         }
     }
 
     fun updateSecureFlag() {
-        val hasIncognito = TabManager.hasIncognitoTabs()
-        if (hasIncognito) {
+        if (TabManager.hasIncognitoTabs()) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                setRecentsScreenshotEnabled(false)
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
             setTaskExcludedFromRecents(true)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                setRecentsScreenshotEnabled(true)
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(true)
             setTaskExcludedFromRecents(false)
         }
     }
@@ -466,9 +418,7 @@ class MainActivity : AppCompatActivity() {
         try {
             val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             am.appTasks.forEach { it.setExcludeFromRecents(exclude) }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        } catch (e: Exception) { e.printStackTrace() }
     }
 
     private fun abortAndRemoveTaskSilently() {
@@ -487,9 +437,7 @@ class MainActivity : AppCompatActivity() {
                 task.setExcludeFromRecents(true)
                 task.finishAndRemoveTask()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        } catch (e: Exception) { e.printStackTrace() }
 
         finishAndRemoveTask()
         overridePendingTransition(0, 0)
@@ -502,7 +450,6 @@ class MainActivity : AppCompatActivity() {
     private fun updateTabCountUI() {
         val countTxt = findViewById<TextView>(R.id.txt_tab_count)
         val incognitoIcon = findViewById<ImageView>(R.id.img_incognito_icon)
-
         val activeTab = TabManager.getActiveTab()
 
         if (activeTab?.isIncognito == true) {
@@ -522,7 +469,6 @@ class MainActivity : AppCompatActivity() {
                 val view = super.getView(position, convertView, parent)
                 val txtSuggestion = view.findViewById<TextView>(R.id.txt_suggestion)
                 val btnArrow = view.findViewById<ImageView>(R.id.btn_arrow_paste)
-
                 val item = getItem(position) ?: ""
                 txtSuggestion.text = item
 
@@ -567,7 +513,6 @@ class MainActivity : AppCompatActivity() {
         addressBar?.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-
             override fun afterTextChanged(s: Editable?) {
                 if (isUpdatingUrl) return
                 val query = s.toString().trim()
@@ -586,11 +531,7 @@ class MainActivity : AppCompatActivity() {
         suggestionsAdapter?.clear()
         suggestionsAdapter?.addAll(suggestions.take(limit))
         suggestionsAdapter?.notifyDataSetChanged()
-        if (suggestions.isNotEmpty()) {
-            suggestionsList?.visibility = View.VISIBLE
-        } else {
-            suggestionsList?.visibility = View.GONE
-        }
+        suggestionsList?.visibility = if (suggestions.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun fetchSuggestions(query: String) {
@@ -640,9 +581,7 @@ class MainActivity : AppCompatActivity() {
         try {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             val token = addressBar?.windowToken ?: window?.decorView?.windowToken
-            if (token != null) {
-                imm.hideSoftInputFromWindow(token, 0)
-            }
+            if (token != null) imm.hideSoftInputFromWindow(token, 0)
         } catch (e: Exception) { }
     }
 
@@ -662,7 +601,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderSpeedDials() {
         speedDialGrid?.removeAllViews()
-
         val finalDials = mutableListOf<HistoryItem>()
 
         finalDials.add(HistoryItem("GitHub", "https://github.com", 0L))
@@ -674,15 +612,12 @@ class MainActivity : AppCompatActivity() {
                 val domain = UrlUtils.getBaseDomain(smart.url) ?: ""
                 !domain.endsWith("github.com") && !domain.endsWith("reddit.com") && !domain.endsWith("youtube.com")
             }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        } catch (e: Exception) { emptyList() }
 
         finalDials.addAll(smartDials.take(5))
 
         for (dial in finalDials) {
             val itemView = LayoutInflater.from(this).inflate(R.layout.item_speed_dial, speedDialGrid, false)
-
             val iconImg = itemView.findViewById<ImageView>(R.id.sd_icon)
             val letterText = itemView.findViewById<TextView>(R.id.sd_letter)
             val nameText = itemView.findViewById<TextView>(R.id.sd_name)
@@ -719,9 +654,7 @@ class MainActivity : AppCompatActivity() {
                 val isHardcoded = dial.url.contains("github.com") || dial.url.contains("reddit.com") || dial.url.contains("youtube.com")
                 if (!isHardcoded) {
                     val domain = UrlUtils.getBaseDomain(dial.url)
-                    if (domain != null) {
-                        smartDbHelper.resetSiteStats(domain)
-                    }
+                    if (domain != null) smartDbHelper.resetSiteStats(domain)
                     renderSpeedDials()
                     Toast.makeText(this, "Removed from Speed Dial", Toast.LENGTH_SHORT).show()
                 } else {
@@ -736,7 +669,6 @@ class MainActivity : AppCompatActivity() {
             params.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             params.setMargins(8, 8, 8, 8)
             itemView.layoutParams = params
-
             speedDialGrid?.addView(itemView)
         }
     }
@@ -756,7 +688,6 @@ class MainActivity : AppCompatActivity() {
                         imageView.setImageBitmap(bitmap)
                         imageView.visibility = View.VISIBLE
                         textView.visibility = View.GONE
-
                         val colorMatrix = android.graphics.ColorMatrix()
                         colorMatrix.setSaturation(0f)
                         val filter = android.graphics.ColorMatrixColorFilter(colorMatrix)
@@ -780,8 +711,7 @@ class MainActivity : AppCompatActivity() {
                 "fbclid", "gclid", "mc_eid", "yclid", "igshid", "mkt_tok"
             )
 
-            val hasTrackingParam = paramNames.any { trackingParams.contains(it.lowercase()) }
-            if (!hasTrackingParam) return url
+            if (paramNames.none { trackingParams.contains(it.lowercase()) }) return url
 
             val builder = uri.buildUpon()
             builder.clearQuery()
@@ -790,16 +720,12 @@ class MainActivity : AppCompatActivity() {
                 if (!trackingParams.contains(param.lowercase())) {
                     val values = uri.getQueryParameters(param)
                     for (value in values) {
-                        if (value != null) {
-                            builder.appendQueryParameter(param, value)
-                        }
+                        if (value != null) builder.appendQueryParameter(param, value)
                     }
                 }
             }
             return builder.build().toString()
-        } catch (e: Exception) {
-            return url
-        }
+        } catch (e: Exception) { return url }
     }
 
     private fun setupToolbar() {
@@ -812,7 +738,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         addressBar?.setOnClickListener(clearAddressBar)
-
         addressBar?.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus && addressBar?.text.toString() == "kryptos://home") {
                 isUpdatingUrl = true
@@ -875,9 +800,7 @@ class MainActivity : AppCompatActivity() {
                         btnBookmark?.setImageResource(R.drawable.ic_star_filled)
                         Toast.makeText(this, "Bookmark Added", Toast.LENGTH_SHORT).show()
                     }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                } catch (e: Exception) { e.printStackTrace() }
             } else {
                 Toast.makeText(this, "Cannot bookmark this page", Toast.LENGTH_SHORT).show()
             }
@@ -905,11 +828,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.menu_history)?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.END)
             startActivity(Intent(this, HistoryActivity::class.java))
-        }
-
-        findViewById<LinearLayout>(R.id.menu_video_download)?.setOnClickListener {
-            drawerLayout.closeDrawer(GravityCompat.END)
-            startVideoDownloader()
         }
 
         findViewById<LinearLayout>(R.id.menu_bookmarks)?.setOnClickListener {
@@ -945,6 +863,11 @@ class MainActivity : AppCompatActivity() {
             toggleDesktopMode()
         }
 
+        findViewById<LinearLayout>(R.id.menu_video_download)?.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.END)
+            startVideoDownloader()
+        }
+
         findViewById<LinearLayout>(R.id.menu_settings)?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.END)
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -953,14 +876,10 @@ class MainActivity : AppCompatActivity() {
         drawerLayout.addDrawerListener(object : DrawerLayout.DrawerListener {
             override fun onDrawerSlide(drawerView: View, slideOffset: Float) {}
             override fun onDrawerOpened(drawerView: View) {
-                if (this@MainActivity::dockController.isInitialized) {
-                    dockController.stopTimer()
-                }
+                if (this@MainActivity::dockController.isInitialized) dockController.stopTimer()
             }
             override fun onDrawerClosed(drawerView: View) {
-                if (this@MainActivity::dockController.isInitialized) {
-                    dockController.resetAutoHideTimer()
-                }
+                if (this@MainActivity::dockController.isInitialized) dockController.resetAutoHideTimer()
             }
             override fun onDrawerStateChanged(newState: Int) {}
         })
@@ -975,62 +894,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-        private fun startVideoDownloader() {
-        Toast.makeText(this, "Searching for videos...", Toast.LENGTH_SHORT).show()
-        
-        // JavaScript to find video sources
-        val jsCode = """
-            (function() {
-                var videos = document.querySelectorAll('video');
-                for(var i=0; i<videos.length; i++) {
-                    if(videos[i].src) return videos[i].src;
-                    var sources = videos[i].querySelectorAll('source');
-                    for(var j=0; j<sources.length; j++) {
-                        if(sources[j].src) return sources[j].src;
-                    }
-                }
-                return "";
-            })()
-        """.trimIndent()
-
-        webView.evaluateJavascript(jsCode) { result ->
-            // Clean up the JSON string result
-            val videoUrl = result?.replace("\"", "")?.trim()
-            
-            if (!videoUrl.isNullOrEmpty() && videoUrl.startsWith("http")) {
-                downloadVideoFile(videoUrl)
-            } else {
-                Toast.makeText(this, "No downloadable video found on this page.", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    private fun downloadVideoFile(videoUrl: String) {
-        try {
-            val fileName = "Kryptos_Video_${System.currentTimeMillis()}.mp4"
-            val request = DownloadManager.Request(Uri.parse(videoUrl))
-            request.setMimeType("video/mp4")
-            request.addRequestHeader("User-Agent", webView.settings.userAgentString)
-            val cookie = CookieManager.getInstance().getCookie(videoUrl)
-            if (cookie != null) {
-                request.addRequestHeader("Cookie", cookie)
-            }
-            request.setTitle(fileName)
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-
-            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            dm.enqueue(request)
-
-            val fullPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/" + fileName
-            downloadDb.addDownload(fileName, videoUrl, fullPath)
-
-            Toast.makeText(this, "Video Download Started...", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     private fun setupBackPressHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -1038,9 +901,7 @@ class MainActivity : AppCompatActivity() {
                     drawerLayout.closeDrawer(GravityCompat.END)
                     return
                 }
-                if (customView != null) {
-                    return
-                }
+                if (customView != null) return
                 if (isImmersiveMode) {
                     toggleImmersiveMode()
                     return
@@ -1143,9 +1004,7 @@ class MainActivity : AppCompatActivity() {
         homepageContainer?.visibility = View.VISIBLE
         errorContainer?.visibility = View.GONE
 
-        if (this::dockController.isInitialized) {
-            dockController.setHomePage(true)
-        }
+        if (this::dockController.isInitialized) dockController.setHomePage(true)
 
         bottomDock?.setBackgroundResource(R.drawable.bg_bottom_dock)
         bottomDock?.elevation = 12f
@@ -1161,28 +1020,6 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         val settings = webView.settings
-        @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        val settings = webView.settings
-        
-        // SPEED OPTIMIZATION START
-        // 1. Aggressive Caching (Loads faster on repeat visits)
-        settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-        settings.databaseEnabled = true
-        settings.domStorageEnabled = true
-        
-        // 2. Render Priority & Hardware Acceleration
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            webView.setRendererPriorityPolicy(android.webkit.WebView.RENDERER_PRIORITY_IMPORTANT, false)
-        }
-        // SPEED OPTIMIZATION END
-
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
-
-        settings.javaScriptEnabled = true
         
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -1196,6 +1033,17 @@ class MainActivity : AppCompatActivity() {
         settings.displayZoomControls = false
         settings.allowFileAccess = false
         settings.allowContentAccess = false
+        settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        settings.databaseEnabled = true
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
+
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.setRendererPriorityPolicy(android.webkit.WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        }
 
         settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
 
@@ -1210,9 +1058,7 @@ class MainActivity : AppCompatActivity() {
                 request.setMimeType(mimeType)
                 request.addRequestHeader("User-Agent", userAgent)
                 val cookie = CookieManager.getInstance().getCookie(url)
-                if (cookie != null) {
-                    request.addRequestHeader("Cookie", cookie)
-                }
+                if (cookie != null) request.addRequestHeader("Cookie", cookie)
                 request.setTitle(fileName)
                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
@@ -1222,7 +1068,6 @@ class MainActivity : AppCompatActivity() {
 
                 val fullPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/" + fileName
                 downloadDb.addDownload(fileName, url, fullPath)
-
                 Toast.makeText(this, "Download Started...", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -1249,9 +1094,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (sizeInMB > 100) {
                     runOnUiThread {
-                        if (this::webView.isInitialized) {
-                            webView.clearCache(true)
-                        }
+                        if (this::webView.isInitialized) webView.clearCache(true)
                         WebStorage.getInstance().deleteAllData()
                         Toast.makeText(this, "Cache auto-cleared to save space!", Toast.LENGTH_SHORT).show()
                     }
@@ -1283,46 +1126,74 @@ class MainActivity : AppCompatActivity() {
         webView.reload()
     }
 
+    private fun startVideoDownloader() {
+        Toast.makeText(this, "Searching for videos...", Toast.LENGTH_SHORT).show()
+        
+        val jsCode = """
+            (function() {
+                var videos = document.querySelectorAll('video');
+                for(var i=0; i<videos.length; i++) {
+                    if(videos[i].src) return videos[i].src;
+                    var sources = videos[i].querySelectorAll('source');
+                    for(var j=0; j<sources.length; j++) {
+                        if(sources[j].src) return sources[j].src;
+                    }
+                }
+                return "";
+            })()
+        """.trimIndent()
+
+        webView.evaluateJavascript(jsCode) { result ->
+            val videoUrl = result?.replace("\"", "")?.trim()
+            
+            if (!videoUrl.isNullOrEmpty() && videoUrl.startsWith("http")) {
+                downloadVideoFile(videoUrl)
+            } else {
+                Toast.makeText(this, "No downloadable video found on this page.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun downloadVideoFile(videoUrl: String) {
+        try {
+            val fileName = "Kryptos_Video_${System.currentTimeMillis()}.mp4"
+            val request = DownloadManager.Request(Uri.parse(videoUrl))
+            request.setMimeType("video/mp4")
+            request.addRequestHeader("User-Agent", webView.settings.userAgentString)
+            val cookie = CookieManager.getInstance().getCookie(videoUrl)
+            if (cookie != null) request.addRequestHeader("Cookie", cookie)
+            request.setTitle(fileName)
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.enqueue(request)
+
+            val fullPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/" + fileName
+            downloadDb.addDownload(fileName, videoUrl, fullPath)
+            Toast.makeText(this, "Video Download Started...", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun toggleReaderMode() {
         isReaderMode = !isReaderMode
-        
         if (isReaderMode) {
             val readerJS = """
                 (function() {
                     var elementsToRemove = document.querySelectorAll('header, footer, nav, aside, .ad, .ads, .advertisement, .sidebar, script, iframe, noscript, [role="banner"], [role="navigation"]');
-                    for (var i = 0; i < elementsToRemove.length; i++) {
-                        elementsToRemove[i].style.display = 'none';
-                    }
-                    
+                    for (var i = 0; i < elementsToRemove.length; i++) elementsToRemove[i].style.display = 'none';
                     var style = document.createElement('style');
                     style.innerHTML = `
-                        html, body, div, article, main, section, span, p, h1, h2, h3, h4, h5, h6, li, table, tr, td {
-                            background-color: #0B0B0D !important;
-                            color: #FFFFFF !important;
-                            border-color: #242429 !important;
-                            font-family: sans-serif !important;
-                        }
-                        a {
-                            color: #00E676 !important;
-                            text-decoration: none !important;
-                        }
-                        img {
-                            max-width: 100% !important;
-                            height: auto !important;
-                            border-radius: 8px !important;
-                        }
-                        body {
-                            padding: 20px !important;
-                            max-width: 800px !important;
-                            margin: 0 auto !important;
-                            font-size: 18px !important;
-                            line-height: 1.6 !important;
-                        }
+                        html, body, div, article, main, section, span, p, h1, h2, h3, h4, h5, h6, li, table, tr, td { background-color: #0B0B0D !important; color: #FFFFFF !important; border-color: #242429 !important; font-family: sans-serif !important; }
+                        a { color: #00E676 !important; text-decoration: none !important; }
+                        img { max-width: 100% !important; height: auto !important; border-radius: 8px !important; }
+                        body { padding: 20px !important; max-width: 800px !important; margin: 0 auto !important; font-size: 18px !important; line-height: 1.6 !important; }
                     `;
                     document.head.appendChild(style);
                 })();
             """.trimIndent()
-            
             webView.evaluateJavascript(readerJS, null)
             Toast.makeText(this, "Reader Mode ON", Toast.LENGTH_SHORT).show()
         } else {
@@ -1333,11 +1204,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleImmersiveMode() {
         isImmersiveMode = !isImmersiveMode
-        if (isImmersiveMode) {
-            hideUIForFullscreen()
-        } else {
-            showUIBackFromFullscreen()
-        }
+        if (isImmersiveMode) hideUIForFullscreen() else showUIBackFromFullscreen()
     }
 
     private fun hideUIForFullscreen() {
@@ -1345,35 +1212,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.top_bar)?.visibility = View.GONE
         findViewById<View>(R.id.progress_bar)?.visibility = View.GONE
         bottomDock?.visibility = View.GONE
-
-        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_FULLSCREEN)
-
-        if (this::dockController.isInitialized) {
-            dockController.setHomePage(false)
-            dockController.hideDockAndShowPill()
-        }
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN)
+        if (this::dockController.isInitialized) { dockController.setHomePage(false); dockController.hideDockAndShowPill() }
     }
 
     private fun showUIBackFromFullscreen() {
         isImmersiveMode = false
         findViewById<View>(R.id.top_bar)?.visibility = View.VISIBLE
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-
         if (homepageContainer?.visibility == View.VISIBLE) {
-            if (this::dockController.isInitialized) {
-                dockController.setHomePage(true)
-            }
+            if (this::dockController.isInitialized) dockController.setHomePage(true)
             bottomDock?.visibility = View.VISIBLE
         } else {
-            if (this::dockController.isInitialized) {
-                dockController.setHomePage(false)
-                dockController.hideDockAndShowPill()
-            }
+            if (this::dockController.isInitialized) { dockController.setHomePage(false); dockController.hideDockAndShowPill() }
         }
     }
 
@@ -1386,9 +1237,7 @@ class MainActivity : AppCompatActivity() {
         voiceSearchDialog?.setContentView(R.layout.dialog_voice_search)
         voiceSearchDialog?.setCancelable(false)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            voiceSearchDialog?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) voiceSearchDialog?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
 
         val txtStatus = voiceSearchDialog?.findViewById<TextView>(R.id.txt_listening_status)
         val btnCancel = voiceSearchDialog?.findViewById<FrameLayout>(R.id.btn_cancel_voice)
@@ -1396,12 +1245,8 @@ class MainActivity : AppCompatActivity() {
         val innerCircle = voiceSearchDialog?.findViewById<ImageView>(R.id.img_circle_inner)
 
         if (outerCircle != null && innerCircle != null) {
-            val rotateOuter = android.animation.ObjectAnimator.ofFloat(outerCircle, "rotation", 0f, 360f).apply {
-                duration = 4000; repeatCount = android.animation.ObjectAnimator.INFINITE; interpolator = android.view.animation.LinearInterpolator()
-            }
-            val rotateInner = android.animation.ObjectAnimator.ofFloat(innerCircle, "rotation", 360f, 0f).apply {
-                duration = 3000; repeatCount = android.animation.ObjectAnimator.INFINITE; interpolator = android.view.animation.LinearInterpolator()
-            }
+            val rotateOuter = android.animation.ObjectAnimator.ofFloat(outerCircle, "rotation", 0f, 360f).apply { duration = 4000; repeatCount = android.animation.ObjectAnimator.INFINITE; interpolator = android.view.animation.LinearInterpolator() }
+            val rotateInner = android.animation.ObjectAnimator.ofFloat(innerCircle, "rotation", 360f, 0f).apply { duration = 3000; repeatCount = android.animation.ObjectAnimator.INFINITE; interpolator = android.view.animation.LinearInterpolator() }
             rotateOuter.start(); rotateInner.start()
         }
 
@@ -1412,9 +1257,7 @@ class MainActivity : AppCompatActivity() {
 
         voiceSearchDialog?.show()
 
-        if (speechRecognizer == null) {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        }
+        if (speechRecognizer == null) speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -1428,10 +1271,7 @@ class MainActivity : AppCompatActivity() {
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { txtStatus?.text = "Processing..." }
-            override fun onError(error: Int) {
-                voiceSearchDialog?.dismiss()
-                Toast.makeText(this@MainActivity, "Didn't catch that.", Toast.LENGTH_SHORT).show()
-            }
+            override fun onError(error: Int) { voiceSearchDialog?.dismiss(); Toast.makeText(this@MainActivity, "Didn't catch that.", Toast.LENGTH_SHORT).show() }
             override fun onResults(results: Bundle?) {
                 voiceSearchDialog?.dismiss()
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -1444,9 +1284,7 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onPartialResults(partialResults: Bundle?) {
                 val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                if (!matches.isNullOrEmpty()) {
-                    txtStatus?.text = matches[0]
-                }
+                if (!matches.isNullOrEmpty()) txtStatus?.text = matches[0]
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
@@ -1457,23 +1295,17 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 101) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                startCustomVoiceSearch()
-            } else {
-                Toast.makeText(this, "Microphone permission denied", Toast.LENGTH_SHORT).show()
-            }
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) startCustomVoiceSearch() else Toast.makeText(this, "Microphone permission denied", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun backupNormalCookies() {
         normalCookiesBackup.clear()
         val cookieManager = CookieManager.getInstance()
-
         for (tab in TabManager.tabsList.filter { !it.isIncognito }) {
             val cookie = cookieManager.getCookie(tab.url)
             if (cookie != null) normalCookiesBackup[tab.url] = cookie
         }
-
         val commonSites = listOf("https://www.youtube.com", "https://github.com", "https://www.reddit.com", "https://www.google.com")
         for (site in commonSites) {
             val cookie = cookieManager.getCookie(site)
@@ -1492,9 +1324,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun restoreNormalCookies() {
         val cookieManager = CookieManager.getInstance()
-        for ((url, cookie) in normalCookiesBackup) {
-            cookieManager.setCookie(url, cookie)
-        }
+        for ((url, cookie) in normalCookiesBackup) cookieManager.setCookie(url, cookie)
         cookieManager.flush()
     }
 
@@ -1505,12 +1335,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         screenOffCheckHandler.removeCallbacksAndMessages(null)
-
-        prefs.edit()
-            .putBoolean("wipe_on_next_launch", true)
-            .putBoolean("pending_incognito_exit", true)
-            .commit()
-
+        prefs.edit().putBoolean("wipe_on_next_launch", true).putBoolean("pending_incognito_exit", true).commit()
         TabManager.resetAllTabs()
 
         runOnUiThread {
@@ -1531,21 +1356,15 @@ class MainActivity : AppCompatActivity() {
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.removeAllCookies { cookieManager.flush() }
                 cookieManager.flush()
-
                 WebStorage.getInstance().deleteAllData()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-
+            } catch (e: Exception) { e.printStackTrace() }
             abortAndRemoveTaskSilently()
         }
     }
 
     override fun onRestart() {
         super.onRestart()
-        if (prefs.getBoolean("pending_incognito_exit", false) || isWipingAndKilling.get()) {
-            abortAndRemoveTaskSilently()
-        }
+        if (prefs.getBoolean("pending_incognito_exit", false) || isWipingAndKilling.get()) abortAndRemoveTaskSilently()
     }
 
     override fun onStart() {
@@ -1580,59 +1399,45 @@ class MainActivity : AppCompatActivity() {
                 restoreNormalCookies()
                 runOnUiThread {
                     val currentTab = TabManager.getActiveTab()
-                    if (currentTab?.url == "kryptos://home") {
-                        showHomepageUI()
-                    } else if (currentTab != null) {
-                        loadUrlOrSearch(currentTab.url)
-                    }
+                    if (currentTab?.url == "kryptos://home") showHomepageUI() else if (currentTab != null) loadUrlOrSearch(currentTab.url)
                 }
             }
         }
 
         findViewById<View>(android.R.id.content)?.visibility = View.VISIBLE
-        if (this::webView.isInitialized && webView.visibility != View.VISIBLE) {
-            webView.visibility = View.VISIBLE
-        }
+        if (this::webView.isInitialized && webView.visibility != View.VISIBLE) webView.visibility = View.VISIBLE
         updateSecureFlag()
         applyForceDarkMode() 
 
         val isFullscreenEnabled = prefs.getBoolean("fullscreen_mode", false)
-        if (isFullscreenEnabled && !isImmersiveMode) {
-            hideUIForFullscreen()
-        } else if (!isFullscreenEnabled && isImmersiveMode) {
-            showUIBackFromFullscreen()
-        }
+        if (isFullscreenEnabled && !isImmersiveMode) hideUIForFullscreen()
+        else if (!isFullscreenEnabled && isImmersiveMode) showUIBackFromFullscreen()
 
         updateTabCountUI()
         renderSpeedDials()
 
         val activeTab = TabManager.getActiveTab()
         if (activeTab != null) {
-            // Check if user switched to a different tab
             if (lastActiveTabId != null && lastActiveTabId != activeTab.id) {
-                // Save current WebView state to the OLD tab
                 val oldTab = TabManager.tabsList.find { it.id == lastActiveTabId }
                 if (oldTab != null && this::webView.isInitialized) {
                     oldTab.webViewState = Bundle().also { webView.saveState(it) }
                 }
             }
 
-            // If active tab is home, show homepage
             if (activeTab.url == "kryptos://home") {
                 showHomepageUI()
             } else if (this::webView.isInitialized) {
-                if (activeTab.webViewState != null) {
-                    // Restore previous state (Prevents reloading)
-                    webView.restoreState(activeTab.webViewState)
+                // FIXED: Smart cast issue by storing state in local variable
+                val savedState = activeTab.webViewState
+                if (savedState != null) {
+                    webView.restoreState(savedState)
                 } else if (webView.url != activeTab.url) {
-                    // Load URL if no state exists
                     loadUrlOrSearch(activeTab.url)
                 }
             }
-            // Update the tracker
             lastActiveTabId = activeTab.id
         }
-        
         startTrackingTime()
     }
 
@@ -1642,19 +1447,11 @@ class MainActivity : AppCompatActivity() {
         
         if (TabManager.hasIncognitoTabs()) {
             window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
-            if (this::webView.isInitialized) {
-                webView.visibility = View.INVISIBLE
-            }
+            if (this::webView.isInitialized) webView.visibility = View.INVISIBLE
         }
 
-        if (isScreenOffOrLocked() && shouldKillIncognito()) {
-            executeIncognitoKillNow()
-        }
-
-        if (!isWipingAndKilling.get()) {
-            TabManager.saveTabsToPrefs(this)
-        }
-
+        if (isScreenOffOrLocked() && shouldKillIncognito()) executeIncognitoKillNow()
+        if (!isWipingAndKilling.get()) TabManager.saveTabsToPrefs(this)
         super.onPause()
     }
 
@@ -1687,19 +1484,15 @@ class MainActivity : AppCompatActivity() {
                 webView.destroy()
             } catch (e: Exception) { }
         }
-
         super.onDestroy()
     }
 
-    // JavaScript Interface to bridge WebView and Kotlin
     inner class WebAppInterface {
         @JavascriptInterface
         fun savePassword(username: String, password: String) {
             runOnUiThread {
                 val domain = UrlUtils.getBaseDomain(webView.url ?: "") ?: return@runOnUiThread
-                if (username.isNotEmpty() && password.isNotEmpty()) {
-                    showSavePasswordPrompt(domain, username, password)
-                }
+                if (username.isNotEmpty() && password.isNotEmpty()) showSavePasswordPrompt(domain, username, password)
             }
         }
 
@@ -1713,9 +1506,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSavePasswordPrompt(domain: String, username: String, password: String) {
         val existing = passwordDb.getPassword(domain)
-        if (existing != null && existing.first == username && existing.second == password) {
-            return
-        }
+        if (existing != null && existing.first == username && existing.second == password) return
 
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -1736,7 +1527,6 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Password saved successfully", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
-
         dialog.show()
     }
 
@@ -1776,19 +1566,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class KryptosWebViewClient : WebViewClient() {
+
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
             val url = request?.url?.toString()?.lowercase() ?: return super.shouldInterceptRequest(view, request)
-            
-            // Extract base domain directly to avoid looping through the whole URL
-            val domain = request.url.host?.lowercase() ?: ""
-            
-            if (TrackerList.blockedDomains.contains(domain)) {
-                trackerCount++
-                prefs.edit().putInt("tracker_count", trackerCount).apply()
-                runOnUiThread { updateTrackerUI() }
-                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream("".toByteArray()))
+            for (domain in TrackerList.blockedDomains) {
+                if (url.contains(domain)) {
+                    trackerCount++
+                    prefs.edit().putInt("tracker_count", trackerCount).apply()
+                    runOnUiThread { updateTrackerUI() }
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream("".toByteArray()))
+                }
             }
-            
             return super.shouldInterceptRequest(view, request)
         }
 
@@ -1799,15 +1587,11 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                     startActivity(intent)
-                } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "No app found to open this link", Toast.LENGTH_SHORT).show()
-                }
+                } catch (e: Exception) { Toast.makeText(this@MainActivity, "No app found to open this link", Toast.LENGTH_SHORT).show() }
                 return true
             }
 
-            if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("about:") && !url.startsWith("kryptos://")) {
-                return true
-            }
+            if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("about:") && !url.startsWith("kryptos://")) return true
 
             val downloadExtensions = listOf(
                 ".apk", ".aab", ".xapk", ".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz",
@@ -1828,9 +1612,7 @@ class MainActivity : AppCompatActivity() {
                     dmRequest.setMimeType("application/vnd.android.package-archive")
                     dmRequest.addRequestHeader("User-Agent", request.requestHeaders?.get("User-Agent") ?: webView.settings.userAgentString)
                     val cookie = CookieManager.getInstance().getCookie(url)
-                    if (cookie != null) {
-                        dmRequest.addRequestHeader("Cookie", cookie)
-                    }
+                    if (cookie != null) dmRequest.addRequestHeader("Cookie", cookie)
                     dmRequest.setTitle(fileName)
                     dmRequest.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     dmRequest.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
@@ -1843,9 +1625,7 @@ class MainActivity : AppCompatActivity() {
 
                     Toast.makeText(this@MainActivity, "Download Started...", Toast.LENGTH_SHORT).show()
                     return true
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                } catch (e: Exception) { e.printStackTrace() }
             }
 
             val defangedUrl = defangUrl(url)
@@ -1878,17 +1658,33 @@ class MainActivity : AppCompatActivity() {
             super.onPageFinished(view, url)
             progressBar?.visibility = View.GONE
 
-            // FIX: Ignore blank pages and home screen to prevent bugs
-            if (url == "about:blank" || url == "kryptos://home" || url == null) {
-                return
-            }
+            if (url == "about:blank" || url == "kryptos://home" || url == null) return
 
             val activeTab = TabManager.getActiveTab()
-            if (activeTab?.url == "kryptos://home") {
-                return
-            }
+            if (activeTab?.url == "kryptos://home") return
 
             val title = view?.title ?: "New Tab"
+            TabManager.updateActiveTabTitle(title, url)
+
+            if (activeTab?.isIncognito != true) {
+                val lowerUrl = url.lowercase()
+                val isSearch = lowerUrl.contains("?q=") || lowerUrl.contains("&q=") || lowerUrl.contains("/search?") || lowerUrl.contains("?p=")
+                if (!isSearch) {
+                    try { dbHelper.addHistory(title, url) } catch (e: Exception) { e.printStackTrace() }
+                }
+            }
+
+            try {
+                if (bookmarkDb.isBookmarked(url)) btnBookmark?.setImageResource(R.drawable.ic_star_filled)
+                else btnBookmark?.setImageResource(R.drawable.ic_star_empty)
+            } catch (e: Exception) { e.printStackTrace() }
+
+            if (this@MainActivity::dockController.isInitialized) dockController.updatePillColor()
+            
+            startTrackingTime()
+            renderSpeedDials()
+            injectPasswordScripts() 
+        }
 
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
             super.onReceivedError(view, request, error)
