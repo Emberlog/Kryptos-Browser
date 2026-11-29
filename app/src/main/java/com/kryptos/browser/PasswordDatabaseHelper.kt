@@ -32,7 +32,7 @@ class PasswordDatabaseHelper(context: Context) : SQLiteOpenHelper(context, "Kryp
         val values = ContentValues().apply {
             put("domain", domain)
             put("account_name", accountName)
-            // Encrypt before saving to database
+            // 1. ENCRYPT USERNAME AND PASSWORD HERE
             put("username", EncryptionHelper.encrypt(username))
             put("password", EncryptionHelper.encrypt(password))
         }
@@ -46,7 +46,7 @@ class PasswordDatabaseHelper(context: Context) : SQLiteOpenHelper(context, "Kryp
         
         var credentials: Pair<String, String>? = null
         if (cursor.moveToFirst()) {
-            // Decrypt when fetching
+            // 2. DECRYPT WHEN FETCHING FOR AUTO-FILL
             val user = EncryptionHelper.decrypt(cursor.getString(0))
             val pass = EncryptionHelper.decrypt(cursor.getString(1))
             credentials = Pair(user, pass)
@@ -65,9 +65,11 @@ class PasswordDatabaseHelper(context: Context) : SQLiteOpenHelper(context, "Kryp
                 val id = cursor.getInt(0)
                 val domain = cursor.getString(1)
                 val name = cursor.getString(2) ?: domain
-                // Decrypt when fetching the list
+                
+                // 3. DECRYPT WHEN FETCHING FOR THE PASSWORD LIST UI
                 val user = EncryptionHelper.decrypt(cursor.getString(3))
                 val pass = EncryptionHelper.decrypt(cursor.getString(4))
+                
                 list.add(SavedPassword(id, domain, name, user, pass))
             } while (cursor.moveToNext())
         }
