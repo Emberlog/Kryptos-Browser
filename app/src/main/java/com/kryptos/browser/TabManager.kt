@@ -1,12 +1,13 @@
 package com.kryptos.browser
 
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import android.os.Bundle
+
 object TabManager {
     val tabsList = mutableListOf<Tab>()
     var activeTabId: String? = null
-
-    init {
-        addNewTab("kryptos://home", "Home", false)
-    }
 
     fun addNewTab(url: String, title: String, isIncognito: Boolean = false): Tab {
         val newTab = Tab(
@@ -30,9 +31,7 @@ object TabManager {
         }
     }
 
-    fun hasIncognitoTabs(): Boolean {
-        return tabsList.any { it.isIncognito }
-    }
+    fun hasIncognitoTabs(): Boolean = tabsList.any { it.isIncognito }
 
     fun clearIncognitoTabs() {
         tabsList.removeAll { it.isIncognito }
@@ -49,18 +48,54 @@ object TabManager {
         addNewTab("kryptos://home", "Home", false)
     }
 
-    fun getActiveTab(): Tab? {
-        return tabsList.find { it.id == activeTabId }
-    }
+    fun getActiveTab(): Tab? = tabsList.find { it.id == activeTabId }
 
-    fun setActiveTab(tabId: String) {
-        activeTabId = tabId
-    }
+    fun setActiveTab(tabId: String) { activeTabId = tabId }
 
     fun updateActiveTabTitle(title: String, url: String) {
         val active = getActiveTab()
         active?.title = if (title.isEmpty()) "New Tab" else title
         active?.url = url
+    }
+
+    // Save Normal Tabs to SharedPreferences
+    fun saveTabsToPrefs(context: Context) {
+        try {
+            val jsonArray = JSONArray()
+            val normalTabs = tabsList.filter { !it.isIncognito }
+            for (tab in normalTabs) {
+                val obj = JSONObject()
+                obj.put("id", tab.id)
+                obj.put("title", tab.title)
+                obj.put("url", tab.url)
+                jsonArray.put(obj)
+            }
+            context.getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
+                .edit().putString("saved_tabs", jsonArray.toString()).apply()
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    // Load Normal Tabs from SharedPreferences
+    fun loadTabsFromPrefs(context: Context) {
+        try {
+            val prefs = context.getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
+            val jsonString = prefs.getString("saved_tabs", null) ?: return
+            val jsonArray = JSONArray(jsonString)
+            if (jsonArray.length() > 0) {
+                tabsList.clear()
+                for (i in 0 until jsonArray.length()) {
+                    val obj = jsonArray.getJSONObject(i)
+                    val tab = Tab(
+                        id = obj.getString("id"),
+                        title = obj.getString("title"),
+                        url = obj.getString("url"),
+                        isIncognito = false
+                    )
+                    tabsList.add(tab)
+                }
+                activeTabId = tabsList.last().id
+            }
+        } catch (e: Exception) { e.printStackTrace() }
     }
 }
 
@@ -69,5 +104,6 @@ data class Tab(
     var title: String,
     var url: String,
     var isActive: Boolean = false,
-    var isIncognito: Boolean = false
+    var isIncognito: Boolean = false,
+    var webViewState: Bundle? = null // NEW: Saves WebView state for tab switching
 )
