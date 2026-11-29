@@ -892,6 +892,11 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
 
+        findViewById<LinearLayout>(R.id.menu_video_download)?.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.END)
+            startVideoDownloader()
+        }
+
         findViewById<LinearLayout>(R.id.menu_bookmarks)?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.END)
             startActivity(Intent(this, BookmarksActivity::class.java))
@@ -952,6 +957,62 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.error_btn_home)?.setOnClickListener {
             showHomepageUI()
+        }
+    }
+
+        private fun startVideoDownloader() {
+        Toast.makeText(this, "Searching for videos...", Toast.LENGTH_SHORT).show()
+        
+        // JavaScript to find video sources
+        val jsCode = """
+            (function() {
+                var videos = document.querySelectorAll('video');
+                for(var i=0; i<videos.length; i++) {
+                    if(videos[i].src) return videos[i].src;
+                    var sources = videos[i].querySelectorAll('source');
+                    for(var j=0; j<sources.length; j++) {
+                        if(sources[j].src) return sources[j].src;
+                    }
+                }
+                return "";
+            })()
+        """.trimIndent()
+
+        webView.evaluateJavascript(jsCode) { result ->
+            // Clean up the JSON string result
+            val videoUrl = result?.replace("\"", "")?.trim()
+            
+            if (!videoUrl.isNullOrEmpty() && videoUrl.startsWith("http")) {
+                downloadVideoFile(videoUrl)
+            } else {
+                Toast.makeText(this, "No downloadable video found on this page.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun downloadVideoFile(videoUrl: String) {
+        try {
+            val fileName = "Kryptos_Video_${System.currentTimeMillis()}.mp4"
+            val request = DownloadManager.Request(Uri.parse(videoUrl))
+            request.setMimeType("video/mp4")
+            request.addRequestHeader("User-Agent", webView.settings.userAgentString)
+            val cookie = CookieManager.getInstance().getCookie(videoUrl)
+            if (cookie != null) {
+                request.addRequestHeader("Cookie", cookie)
+            }
+            request.setTitle(fileName)
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.enqueue(request)
+
+            val fullPath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath + "/" + fileName
+            downloadDb.addDownload(fileName, videoUrl, fullPath)
+
+            Toast.makeText(this, "Video Download Started...", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
