@@ -253,15 +253,16 @@
                 android:textColor="#8B8B93"
                 android:textSize="11sp" />
 
-            <!-- Video Download -->
+                        <!-- Video Download (Active in V6) -->
             <LinearLayout
+                android:id="@+id/menu_video_download"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp"
-                android:alpha="0.5">
+                android:paddingVertical="14dp">
 
                 <ImageView
                     android:layout_width="24dp"
