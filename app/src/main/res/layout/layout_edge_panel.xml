@@ -236,24 +236,7 @@
                     android:textSize="15sp" />
             </LinearLayout>
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginVertical="8dp"
-                android:background="#242429" />
-
-            <!-- Section: Coming in V6 -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.1"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="8dp"
-                android:text="COMING IN V6"
-                android:textColor="#8B8B93"
-                android:textSize="11sp" />
-
-                        <!-- Video Download (Active in V6) -->
+            <!-- Video Download (Moved up, V6 badge removed) -->
             <LinearLayout
                 android:id="@+id/menu_video_download"
                 android:layout_width="match_parent"
@@ -272,33 +255,23 @@
                     app:tint="#8B8B93" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:text="Video Download"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_address_bar_pill"
-                    android:paddingHorizontal="6dp"
-                    android:paddingVertical="2dp"
-                    android:text="V6"
-                    android:textColor="#00E676"
-                    android:textSize="10sp" />
             </LinearLayout>
 
-            <!-- Passwords -->
+            <!-- Passwords (Moved up, V6 badge removed) -->
             <LinearLayout
+                android:id="@+id/menu_passwords"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp"
-                android:alpha="0.5">
+                android:paddingVertical="14dp">
 
                 <ImageView
                     android:layout_width="24dp"
@@ -308,22 +281,11 @@
                     app:tint="#8B8B93" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:text="Passwords"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_address_bar_pill"
-                    android:paddingHorizontal="6dp"
-                    android:paddingVertical="2dp"
-                    android:text="V6"
-                    android:textColor="#00E676"
-                    android:textSize="10sp" />
             </LinearLayout>
 
         </LinearLayout>
