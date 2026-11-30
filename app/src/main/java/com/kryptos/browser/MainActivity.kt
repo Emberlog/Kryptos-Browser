@@ -1528,19 +1528,23 @@ class MainActivity : AppCompatActivity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(autoFillJS, null)
-
         val autoCaptureJS = """
             (function() {
-                document.addEventListener('submit', function(e) {
+                function checkAndSave() {
                     var passField = document.querySelector('input[type="password"]');
                     var userField = document.querySelector('input[type="text"], input[type="email"]');
-                    if (passField && userField && passField.value && userField.value) {
+                    if (passField && userField && passField.value.length > 0 && userField.value.length > 0) {
                         window.Android.savePassword(userField.value, passField.value);
                     }
+                }
+                document.addEventListener('click', function(e) {
+                    if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.getAttribute('role') === 'button') checkAndSave();
+                }, true);
+                document.addEventListener('keydown', function(e) {
+                    if(e.key === 'Enter') checkAndSave();
                 }, true);
             })();
         """.trimIndent()
-        webView.evaluateJavascript(autoCaptureJS, null)
     }
 
     inner class KryptosWebViewClient : WebViewClient() {
