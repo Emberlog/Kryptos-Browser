@@ -846,6 +846,11 @@ class MainActivity : AppCompatActivity() {
             startVideoDownloader()
         }
 
+        findViewById<LinearLayout>(R.id.menu_passwords)?.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.END)
+            startActivity(Intent(this, PasswordManagerActivity::class.java))
+        }
+
         findViewById<LinearLayout>(R.id.menu_settings)?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.END)
             startActivity(Intent(this, SettingsActivity::class.java))
