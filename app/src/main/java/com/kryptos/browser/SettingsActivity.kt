@@ -20,6 +20,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.FileProvider
+import com.kryptos.browser.data.prefs.AppPreferences
+import com.kryptos.browser.tor.TorManager
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -29,6 +31,29 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var prefs: android.content.SharedPreferences
     private var pendingUpdateFile: File? = null
+    private var txtTorStatus: TextView? = null
+
+    // Tor status listener — onStart pe register, onStop pe unregister
+    private val torStatusListener = object : TorManager.TorStatusListener {
+        override fun onStarting() {
+            txtTorStatus?.text = getString(R.string.tor_status_starting)
+        }
+
+        override fun onConnected(socksPort: Int) {
+            txtTorStatus?.text = getString(R.string.tor_status_connected)
+            // Proxy apply globally — Settings se Tor on karte hi MainActivity ka WebView
+            // background mein bhi pick up kar lega jab resume hoga
+            TorManager.applyProxy(this@SettingsActivity, socksPort)
+        }
+
+        override fun onStopped() {
+            txtTorStatus?.text = getString(R.string.tor_status_off)
+        }
+
+        override fun onFailed(reason: String) {
+            txtTorStatus?.text = getString(R.string.tor_status_failed)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +67,8 @@ class SettingsActivity : AppCompatActivity() {
         val switchIncognitoKill = findViewById<Switch>(R.id.switch_incognito_kill)
         val switchForceDark = findViewById<Switch>(R.id.switch_force_dark)
         val switchFullscreen = findViewById<Switch>(R.id.switch_fullscreen)
+        val switchTor = findViewById<Switch>(R.id.switch_tor)
+        txtTorStatus = findViewById(R.id.txt_tor_status)
 
         val txtClearData = findViewById<LinearLayout>(R.id.txt_clear_data_settings)
         val txtSetDefault = findViewById<LinearLayout>(R.id.txt_set_default_browser)
@@ -56,6 +83,27 @@ class SettingsActivity : AppCompatActivity() {
         switchIncognitoKill.isChecked = prefs.getBoolean("incognito_kill", true)
         switchForceDark.isChecked = prefs.getBoolean("force_dark_mode", false)
         switchFullscreen.isChecked = prefs.getBoolean("fullscreen_mode", false)
+        switchTor.isChecked = AppPreferences.isTorEnabled(this)
+
+        // Tor: agar enabled hai par abhi chal nahi raha (e.g., MainActivity background mein hai),
+        // toh yahin se start kar do. TorManager idempotent hai — already running ho toh no-op.
+        if (AppPreferences.isTorEnabled(this) && !TorManager.isTorRunning()) {
+            TorManager.startTor(this)
+        }
+        updateTorStatusText()
+
+        // Tor Switch Listener
+        switchTor.setOnCheckedChangeListener { _, isChecked ->
+            AppPreferences.setTorEnabled(this, isChecked)
+            if (isChecked) {
+                TorManager.startTor(this)
+                Toast.makeText(this, R.string.tor_toast_enabled, Toast.LENGTH_SHORT).show()
+            } else {
+                TorManager.stopTor(this)
+                TorManager.clearProxy(this)
+                Toast.makeText(this, R.string.tor_toast_disabled, Toast.LENGTH_SHORT).show()
+            }
+        }
 
         // Listeners for Switches
         switchSuggestions.setOnCheckedChangeListener { _, isChecked ->
@@ -97,7 +145,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-                // Password Manager
+        // Password Manager
         txtPasswordManager.setOnClickListener {
             startActivity(Intent(this, PasswordManagerActivity::class.java))
         }
@@ -121,20 +169,20 @@ class SettingsActivity : AppCompatActivity() {
             btnCancel.setOnClickListener { dialog.dismiss() }
             btnConfirm.setOnClickListener {
                 dialog.dismiss()
-                
+
                 WebStorage.getInstance().deleteAllData()
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.removeAllCookies(null)
                 cookieManager.flush()
-                
+
                 val historyDb = HistoryDatabaseHelper(this)
                 historyDb.clearHistory()
-                
+
                 val bookmarkDb = BookmarkDatabaseHelper(this)
                 bookmarkDb.clearBookmarks()
-                
+
                 TabManager.resetAllTabs()
-                
+
                 showCustomToast("All browsing data cleared successfully!")
             }
             dialog.show()
@@ -159,6 +207,27 @@ class SettingsActivity : AppCompatActivity() {
             }
             startActivity(intent)
             finish()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        TorManager.addListener(torStatusListener)
+        // Jab activity foreground mein aaye, current state ke hisaab se status text refresh kar
+        updateTorStatusText()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        TorManager.removeListener(torStatusListener)
+    }
+
+    private fun updateTorStatusText() {
+        val tv = txtTorStatus ?: return
+        when {
+            TorManager.isTorRunning() -> tv.text = getString(R.string.tor_status_connected)
+            AppPreferences.isTorEnabled(this) -> tv.text = getString(R.string.tor_status_starting)
+            else -> tv.text = getString(R.string.tor_status_off)
         }
     }
 
@@ -242,9 +311,9 @@ class SettingsActivity : AppCompatActivity() {
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread { 
+                runOnUiThread {
                     dialog.dismiss()
-                    showCustomToast("Failed to check updates: ${e.message}") 
+                    showCustomToast("Failed to check updates: ${e.message}")
                 }
             }
         }.start()
@@ -255,7 +324,7 @@ class SettingsActivity : AppCompatActivity() {
         return match?.value ?: raw.replace("v", "", ignoreCase = true).trim()
     }
 
-        private fun showBugReportDialog() {
+    private fun showBugReportDialog() {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_bug_report)
@@ -290,14 +359,14 @@ class SettingsActivity : AppCompatActivity() {
         Thread {
             try {
                 val webhookUrl = BuildConfig.DISCORD_WEBHOOK_URL
-                
+
                 if (webhookUrl.isEmpty()) {
                     throw Exception("Webhook URL is not configured.")
                 }
                 if (webhookUrl.isEmpty()) {
                     throw Exception("Webhook URL is not configured.")
                 }
-                
+
                 val packageInfo = packageManager.getPackageInfo(packageName, 0)
                 val appVersion = packageInfo.versionName
                 val deviceModel = android.os.Build.MODEL
@@ -310,9 +379,9 @@ class SettingsActivity : AppCompatActivity() {
                         put("title", "🐞 New Bug Report")
                         put("description", description)
                         put("color", 1507328) // Neon Green in decimal
-                        
+
                         val fieldsArray = org.json.JSONArray()
-                        
+
                         fieldsArray.put(org.json.JSONObject().apply {
                             put("name", "App Version")
                             put("value", "v$appVersion")
@@ -328,7 +397,7 @@ class SettingsActivity : AppCompatActivity() {
                             put("value", "Android $androidVersion")
                             put("inline", true)
                         })
-                        
+
                         put("fields", fieldsArray)
                     }
                     embedsArray.put(embedObj)
