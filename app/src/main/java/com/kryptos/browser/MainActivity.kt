@@ -1431,7 +1431,7 @@ class MainActivity : AppCompatActivity() {
         // toh port leke apply kar do. Normally onConnected callback handle karta hai.
         if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
             try {
-                val port = org.torproject.jni.TorService.getSocksPort()
+                val port = org.torproject.jni.TorService.socksPort
                 if (port > 0) TorManager.applyProxy(this, port)
             } catch (e: Throwable) { /* ignore */ }
         }
