@@ -120,6 +120,48 @@
             android:orientation="vertical"
             android:padding="8dp">
 
+            <!-- Tor Network (V6) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/tor_toggle_title"
+                        android:textColor="#FFFFFF"
+                        android:textSize="16sp" />
+
+                    <Switch
+                        android:id="@+id/switch_tor"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/txt_tor_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/tor_status_off"
+                    android:textColor="#8B8B93"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#242429" />
+
             <!-- Incognito Auto-Kill -->
             <LinearLayout
                 android:layout_width="match_parent"
