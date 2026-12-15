@@ -79,5 +79,6 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 
     // Tor integration — Orbot-free, APK ke andar embedded TorService (libtor.so)
-    implementation("info.guardianproject:tor-android:0.4.9.17.1")
+    // 0.4.8.12: Android 14 (API 34) target — compileSdk 34 ke saath compatible
+    implementation("info.guardianproject:tor-android:0.4.8.12")
 }
