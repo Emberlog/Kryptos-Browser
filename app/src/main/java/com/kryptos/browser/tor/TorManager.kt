@@ -126,7 +126,7 @@ object TorManager {
     }
 
     private fun safeSocksPort(): Int = try {
-        TorService.getSocksPort()
+        TorService.socksPort
     } catch (e: Throwable) {
         0
     }
