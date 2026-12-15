@@ -9,7 +9,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    
+
+    <!-- Tor: taaki TorService foreground notification ke saath background mein chal sake -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
@@ -69,9 +72,16 @@
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".BookmarksActivity" android:exported="false" />
         <activity android:name=".DownloadsActivity" android:exported="false" />
-        
+
         <!-- NEW: Password Manager Activity -->
         <activity android:name=".PasswordManagerActivity" android:exported="false" />
+
+        <!-- Tor Service (tor-android library) — Orbot-free embedded Tor daemon -->
+        <service
+            android:name="org.torproject.jni.TorService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false" />
 
         <!-- FileProvider for Auto-Updater -->
         <provider
