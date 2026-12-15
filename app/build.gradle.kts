@@ -10,7 +10,7 @@ android {
     // Signing Config using GitHub Secrets (No plain text passwords)
     signingConfigs {
         create("release") {
-            storeFile = file("kryptos.jks.p12")
+            storeFile = file("kryptos.jks.p12") // Tere file ka exact naam
             storePassword = System.getenv("KEYSTORE_PASS")
             keyAlias = System.getenv("KEY_ALIAS")
             keyPassword = System.getenv("KEY_PASS")
@@ -64,7 +64,7 @@ android {
 
     packaging {
         jniLibs {
-            // Tor ke .so files ko modern packaging ke saath rakhna (default hi hai, explicit for clarity)
+            // Tor ke .so files ke liye modern packaging (default hi hai, explicit for clarity)
             useLegacyPackaging = false
         }
     }
@@ -79,5 +79,5 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 
     // Tor integration — Orbot-free, APK ke andar embedded TorService (libtor.so)
-    implementation("info.guardianproject:tor-android:0.4.9.17")
+    implementation("info.guardianproject:tor-android:0.4.9.17.1")
 }
