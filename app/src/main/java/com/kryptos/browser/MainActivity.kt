@@ -57,6 +57,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
+import com.kryptos.browser.data.prefs.AppPreferences
+import com.kryptos.browser.tor.TorManager
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.lang.ref.WeakReference
@@ -112,10 +114,37 @@ class MainActivity : AppCompatActivity() {
     private var userLeftViaHomeOrRecents = false
     private val screenOffCheckHandler = Handler(Looper.getMainLooper())
     private val pollDelays = longArrayOf(100L, 250L, 500L, 850L, 1300L)
-    
+
     private var currentSessionDomain: String? = null
     private var sessionStartTime: Long = 0L
     private var isBrowserPaused = false
+
+    // Tor status listener — onCreate pe register, onDestroy pe unregister
+    private val torStatusListener = object : TorManager.TorStatusListener {
+        override fun onStarting() { }
+
+        override fun onConnected(socksPort: Int) {
+            if (isFinishing || isDestroyed) return
+            TorManager.applyProxy(this@MainActivity, socksPort)
+            // Agar koi real page loaded hai (homepage/blank nahi), toh Tor ke through reload
+            if (this@MainActivity::webView.isInitialized) {
+                val url = webView.url
+                if (url != null && url != "about:blank" && !url.startsWith("kryptos://")) {
+                    webView.reload()
+                }
+            }
+        }
+
+        override fun onStopped() {
+            if (isFinishing || isDestroyed) return
+            TorManager.clearProxy(this@MainActivity)
+        }
+
+        override fun onFailed(reason: String) {
+            if (isFinishing || isDestroyed) return
+            Toast.makeText(this@MainActivity, "Tor: $reason", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
@@ -283,8 +312,14 @@ class MainActivity : AppCompatActivity() {
 
         renderSpeedDials()
         checkAndClearCache()
-        
+
         handleIncomingIntent(intent)
+
+        // Tor setup — listener register karo, phir agar enabled hai toh start karo
+        TorManager.addListener(torStatusListener)
+        if (AppPreferences.isTorEnabled(this) && !TorManager.isTorRunning()) {
+            TorManager.startTor(this)
+        }
 
         try {
             val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -1003,7 +1038,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         val settings = webView.settings
-        
+
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
@@ -1111,7 +1146,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startVideoDownloader() {
         Toast.makeText(this, "Searching for videos...", Toast.LENGTH_SHORT).show()
-        
+
         val jsCode = """
             (function() {
                 var videos = document.querySelectorAll('video');
@@ -1128,7 +1163,7 @@ class MainActivity : AppCompatActivity() {
 
         webView.evaluateJavascript(jsCode) { result ->
             val videoUrl = result?.replace("\"", "")?.trim()
-            
+
             if (!videoUrl.isNullOrEmpty() && videoUrl.startsWith("http")) {
                 downloadVideoFile(videoUrl)
             } else {
@@ -1390,7 +1425,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(android.R.id.content)?.visibility = View.VISIBLE
         if (this::webView.isInitialized && webView.visibility != View.VISIBLE) webView.visibility = View.VISIBLE
         updateSecureFlag()
-        applyForceDarkMode() 
+        applyForceDarkMode()
+
+        // Tor: agar enabled hai aur running hai par proxy apply nahi hua (edge case),
+        // toh port leke apply kar do. Normally onConnected callback handle karta hai.
+        if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
+            try {
+                val port = org.torproject.jni.TorService.getSocksPort()
+                if (port > 0) TorManager.applyProxy(this, port)
+            } catch (e: Throwable) { /* ignore */ }
+        }
 
         val isFullscreenEnabled = prefs.getBoolean("fullscreen_mode", false)
         if (isFullscreenEnabled && !isImmersiveMode) hideUIForFullscreen()
@@ -1427,7 +1471,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         isBrowserPaused = true
         stopTrackingTime()
-        
+
         if (TabManager.hasIncognitoTabs()) {
             window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
             if (this::webView.isInitialized) webView.visibility = View.INVISIBLE
@@ -1443,7 +1487,7 @@ class MainActivity : AppCompatActivity() {
             outState.clear()
             return
         }
-        outState.clear() 
+        outState.clear()
         super.onSaveInstanceState(outState)
     }
 
@@ -1457,6 +1501,9 @@ class MainActivity : AppCompatActivity() {
         try {
             unregisterReceiver(screenOffReceiver)
         } catch (e: Exception) { }
+
+        // Tor listener unregister — memory leak avoid
+        TorManager.removeListener(torStatusListener)
 
         TabManager.clearIncognitoTabs()
         speechRecognizer?.destroy()
@@ -1483,7 +1530,7 @@ class MainActivity : AppCompatActivity() {
         fun getPassword(): String {
             val domain = UrlUtils.getBaseDomain(webView.url ?: "") ?: return ""
             val creds = passwordDb.getPassword(domain) ?: return ""
-            return "${creds.first}:::${creds.second}" 
+            return "${creds.first}:::${creds.second}"
         }
     }
 
@@ -1625,7 +1672,7 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
-            
+
             val newDomain = UrlUtils.getBaseDomain(url ?: "")
             if (newDomain != null && newDomain != currentSessionDomain) {
                 stopTrackingTime()
@@ -1667,10 +1714,10 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) { e.printStackTrace() }
 
             if (this@MainActivity::dockController.isInitialized) dockController.updatePillColor()
-            
+
             startTrackingTime()
             renderSpeedDials()
-            injectPasswordScripts() 
+            injectPasswordScripts()
         }
 
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
