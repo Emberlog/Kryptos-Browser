@@ -49,4 +49,18 @@
     <string name="search_engine_brave">Brave Search</string>
     <string name="search_engine_yahoo">Yahoo</string>
     <string name="search_engine_ecosia">Ecosia</string>
+
+    <!-- Tor Network -->
+    <string name="tor_section_title">Tor Network</string>
+    <string name="tor_toggle_title">Route traffic through Tor</string>
+    <string name="tor_toggle_desc">Encrypts and routes all browser traffic through the Tor network. Pages will load slower.</string>
+    <string name="tor_status_off">Off</string>
+    <string name="tor_status_starting">Starting Tor…</string>
+    <string name="tor_status_connected">Connected via Tor</string>
+    <string name="tor_status_stopping">Stopping Tor…</string>
+    <string name="tor_status_failed">Tor failed to start</string>
+    <string name="tor_status_bootstrapping">Bootstrapping %1$d%%</string>
+    <string name="tor_toast_enabled">Tor enabled. Traffic is now routed through Tor.</string>
+    <string name="tor_toast_disabled">Tor disabled. Traffic is back to normal.</string>
+    <string name="tor_error_generic">Couldn\'t start Tor. Please try again.</string>
 </resources>
