@@ -79,7 +79,7 @@ class SettingsActivity : AppCompatActivity() {
 
         // Load Saved States
         switchSuggestions.isChecked = prefs.getBoolean("search_suggestions", true)
-        switchDarkMode.isChecked = prefs.getBoolean("dark_mode", true)
+        switchDarkMode.isChecked = prefs.getBoolean("dark_mode", false)
         switchIncognitoKill.isChecked = prefs.getBoolean("incognito_kill", true)
         switchForceDark.isChecked = prefs.getBoolean("force_dark_mode", false)
         switchFullscreen.isChecked = prefs.getBoolean("fullscreen_mode", false)
