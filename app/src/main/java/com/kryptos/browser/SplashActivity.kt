@@ -16,10 +16,13 @@ import androidx.appcompat.app.AppCompatDelegate
 class SplashActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val prefs = getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
+        // Theme apply karo super.onCreate se PEHLE — fresh install pe dark mode default hai
+        val prefs = applicationContext.getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
         val isDark = prefs.getBoolean("dark_mode", true)
-        if (isDark) AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-        else AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+        AppCompatDelegate.setDefaultNightMode(
+            if (isDark) AppCompatDelegate.MODE_NIGHT_YES
+            else AppCompatDelegate.MODE_NIGHT_NO
+        )
 
         // User explicitly launched the app via Launcher icon: clear the lock-screen kill guard
         prefs.edit().putBoolean("pending_incognito_exit", false).commit()
