@@ -1500,10 +1500,13 @@ class MainActivity : AppCompatActivity() {
                 val currentUrl = webView.url
                 if (currentUrl != null && currentUrl == activeTab.url) {
                     // skip — already showing this page
-                } else if (activeTab.webViewState != null) {
-                    webView.restoreState(activeTab.webViewState)
                 } else {
-                    loadUrlOrSearch(activeTab.url)
+                    val savedState = activeTab.webViewState
+                    if (savedState != null) {
+                        webView.restoreState(savedState)
+                    } else {
+                        loadUrlOrSearch(activeTab.url)
+                    }
                 }
             }
             lastActiveTabId = activeTab.id
