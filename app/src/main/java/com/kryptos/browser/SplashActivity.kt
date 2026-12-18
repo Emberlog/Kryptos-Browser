@@ -18,7 +18,7 @@ class SplashActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Theme apply karo super.onCreate se PEHLE — fresh install pe dark mode default hai
         val prefs = applicationContext.getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
-        val isDark = prefs.getBoolean("dark_mode", true)
+        val isDark = prefs.getBoolean("dark_mode", false)
         AppCompatDelegate.setDefaultNightMode(
             if (isDark) AppCompatDelegate.MODE_NIGHT_YES
             else AppCompatDelegate.MODE_NIGHT_NO
