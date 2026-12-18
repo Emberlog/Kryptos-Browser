@@ -309,6 +309,16 @@ class MainActivity : AppCompatActivity() {
             TabManager.loadTabsFromPrefs(this)
         }
         lastActiveTabId = TabManager.getActiveTab()?.id
+        lastActiveTabId = TabManager.getActiveTab()?.id
+
+        // Fresh launch (app was closed/killed): homepage force karo
+        val isFreshLaunch = savedInstanceState == null && intent?.action != Intent.ACTION_VIEW
+        if (isFreshLaunch) {
+            ensureHomepageTabActive()
+        }
+
+        renderSpeedDials()
+        checkAndClearCache()
 
         renderSpeedDials()
         checkAndClearCache()
@@ -332,6 +342,20 @@ class MainActivity : AppCompatActivity() {
         } else {
             registerReceiver(screenOffReceiver, filter)
         }
+    }
+
+    
+    private fun ensureHomepageTabActive() {
+        val homepageTab = TabManager.tabsList.find {
+            it.url == "kryptos://home" || it.url == "about:blank"
+        }
+        if (homepageTab != null) {
+            TabManager.setActiveTab(homepageTab.id)
+        } else {
+            val newTab = TabManager.addNewTab("kryptos://home", "Home", false)
+            TabManager.setActiveTab(newTab.id)
+        }
+        lastActiveTabId = TabManager.getActiveTab()?.id
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1454,12 +1478,18 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (activeTab.url == "kryptos://home") {
-                showHomepageUI()
+                // Already on homepage? Reload mat karo
+                if (webView.url != "about:blank") {
+                    showHomepageUI()
+                }
             } else if (this::webView.isInitialized) {
-                val savedState = activeTab.webViewState
-                if (savedState != null) {
-                    webView.restoreState(savedState) // Restores exact page
-                } else if (webView.url != activeTab.url) {
+                // Already correct page loaded? Kuch mat karo (no reload!)
+                val currentUrl = webView.url
+                if (currentUrl != null && currentUrl == activeTab.url) {
+                    // skip — already showing this page
+                } else if (activeTab.webViewState != null) {
+                    webView.restoreState(activeTab.webViewState)
+                } else {
                     loadUrlOrSearch(activeTab.url)
                 }
             }
