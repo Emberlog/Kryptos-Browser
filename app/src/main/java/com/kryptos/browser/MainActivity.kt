@@ -267,9 +267,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         super.onCreate(if (TabManager.hasIncognitoTabs()) null else savedInstanceState)
+
+        // Saved theme preference apply karo (warna system dark/light follow ho jaata hai)
+        val darkModePref = prefs.getBoolean("dark_mode", false)
+        AppCompatDelegate.setDefaultNightMode(
+            if (darkModePref) AppCompatDelegate.MODE_NIGHT_YES
+            else AppCompatDelegate.MODE_NIGHT_NO
+        )
+
         registerActivityTracker(application, this)
         setContentView(R.layout.activity_main)
-
         dbHelper = HistoryDatabaseHelper(this)
         bookmarkDb = BookmarkDatabaseHelper(this)
         downloadDb = DownloadDatabaseHelper(this)
@@ -371,15 +378,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
-
         if (intent.action == Intent.ACTION_VIEW) {
-            // ... (URL logic)
+            val url = intent.data?.toString() ?: return
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                homepageContainer?.visibility = View.GONE
+                errorContainer?.visibility = View.GONE
+                if (this::webView.isInitialized) {
+                    webView.visibility = View.VISIBLE
+                    TabManager.updateActiveTabTitle(url, url)
+                    webView.loadUrl(url)
+                }
+                isUpdatingUrl = true
+                addressBar?.setText(url)
+                isUpdatingUrl = false
+            }
         } else if (intent.action == "ACTION_OPEN_SEARCH") {
-            addressBar?.requestFocus()
-            addressBar?.setText("")
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(addressBar, InputMethodManager.SHOW_IMPLICIT)
-        } else if (intent.action == "ACTION_VOICE_SEARCH") {
             // NEW: Trigger Voice Search Directly
             startCustomVoiceSearch()
         } else if (intent.action == "ACTION_OPEN_INCOGNITO") {
