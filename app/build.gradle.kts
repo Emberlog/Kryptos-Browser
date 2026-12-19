@@ -48,8 +48,6 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            // Debug build pe bhi yahi signature use hoga
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 
