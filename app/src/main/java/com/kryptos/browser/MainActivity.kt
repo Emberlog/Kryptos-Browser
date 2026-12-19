@@ -585,6 +585,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchSuggestions(query: String) {
+        if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) return
         suggestionRunnable?.let { suggestionHandler.removeCallbacks(it) }
         suggestionRunnable = Runnable {
             Thread {
@@ -724,6 +725,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadGrayscaleFavicon(url: String, imageView: ImageView, textView: TextView) {
+        if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) return
         Thread {
             try {
                 val domain = Uri.parse(url).host ?: return@Thread
@@ -776,6 +778,46 @@ class MainActivity : AppCompatActivity() {
             }
             return builder.build().toString()
         } catch (e: Exception) { return url }
+    }
+
+    private fun confirmAndOpenExternalUrl(url: String) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_custom)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCancelable(false)
+
+        val title = dialog.findViewById<TextView>(R.id.dialog_title)
+        val message = dialog.findViewById<TextView>(R.id.dialog_message)
+        val btnCancel = dialog.findViewById<TextView>(R.id.btn_dialog_cancel)
+        val btnConfirm = dialog.findViewById<TextView>(R.id.btn_dialog_confirm)
+
+        title.text = "Open External App"
+        message.text = "Open this link in another app?\n\n$url"
+        btnConfirm.text = "Open"
+        btnCancel.text = "Cancel"
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            dialog.dismiss()
+            try {
+                val intent = if (url.startsWith("intent:")) {
+                    Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                        component = null
+                        selector = null
+                        flags = flags and Intent.FLAG_GRANT_READ_URI_PERMISSION.inv()
+                        flags = flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION.inv()
+                    }
+                } else {
+                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                }
+                startActivity(intent)
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "No app found to open this link", Toast.LENGTH_SHORT).show()
+            }
+        }
+        dialog.show()
     }
 
     private fun setupToolbar() {
@@ -892,17 +934,20 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<LinearLayout>(R.id.menu_incognito)?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.END)
+            val openIncognitoTab = {
+                val newTab = TabManager.addNewTab("kryptos://home", "Incognito Tab", true)
+                TabManager.setActiveTab(newTab.id)
+                showHomepageUI()
+                updateTabCountUI()
+                Toast.makeText(this, "Incognito Tab Opened", Toast.LENGTH_SHORT).show()
+            }
             if (TabManager.tabsList.none { it.isIncognito }) {
                 backupNormalCookies()
-                clearAllCookies()
+                clearAllCookies { runOnUiThread { openIncognitoTab() } }
+            } else {
+                openIncognitoTab()
             }
-            val newTab = TabManager.addNewTab("kryptos://home", "Incognito Tab", true)
-            TabManager.setActiveTab(newTab.id)
-            showHomepageUI()
-            updateTabCountUI()
-            Toast.makeText(this, "Incognito Tab Opened", Toast.LENGTH_SHORT).show()
         }
-
         findViewById<LinearLayout>(R.id.menu_reader_mode)?.setOnClickListener {
             drawerLayout.closeDrawer(GravityCompat.END)
             toggleReaderMode()
@@ -997,6 +1042,9 @@ class MainActivity : AppCompatActivity() {
             try {
                 dbHelper.clearHistory()
                 bookmarkDb.clearBookmarks()
+                deleteDatabase("KryptosSmartDials.db")
+                deleteDatabase("KryptosDownloads.db")
+                prefs.edit().remove("saved_tabs").apply()
             } catch (e: Exception) { }
 
             TabManager.resetAllTabs()
@@ -1185,7 +1233,7 @@ class MainActivity : AppCompatActivity() {
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        cookieManager.setAcceptThirdPartyCookies(webView, false)
 
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -1197,6 +1245,12 @@ class MainActivity : AppCompatActivity() {
         settings.allowContentAccess = false
         settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         settings.databaseEnabled = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            @Suppress("DEPRECATION")
+            settings.allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            settings.allowUniversalAccessFromFileURLs = false
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -1213,6 +1267,10 @@ class MainActivity : AppCompatActivity() {
         webView.webChromeClient = KryptosWebChromeClient()
 
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
+            if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
+                Toast.makeText(this, "Downloads disabled in Tor mode to prevent IP leak. Toggle Tor off to download.", Toast.LENGTH_LONG).show()
+                return@setDownloadListener
+            }
             try {
                 val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
                 val request = DownloadManager.Request(Uri.parse(url))
@@ -1688,10 +1746,7 @@ class MainActivity : AppCompatActivity() {
             val url = request?.url?.toString() ?: return false
 
             if (url.startsWith("tel:") || url.startsWith("mailto:") || url.startsWith("sms:") || url.startsWith("geo:") || url.startsWith("intent:") || url.startsWith("whatsapp:")) {
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    startActivity(intent)
-                } catch (e: Exception) { Toast.makeText(this@MainActivity, "No app found to open this link", Toast.LENGTH_SHORT).show() }
+                confirmAndOpenExternalUrl(url)
                 return true
             }
 
@@ -1708,15 +1763,28 @@ class MainActivity : AppCompatActivity() {
             )
 
             val isDownload = downloadExtensions.any { url.lowercase().endsWith(it) } || url.contains("release-assets.githubusercontent.com")
-
             if (isDownload) {
+                if (AppPreferences.isTorEnabled(this@MainActivity) && TorManager.isTorRunning()) {
+                    Toast.makeText(this@MainActivity, "Downloads disabled in Tor mode. Toggle Tor off.", Toast.LENGTH_LONG).show()
+                    return true
+                }
                 try {
-                    val fileName = URLUtil.guessFileName(url, null, null)
+                    val rawName = URLUtil.guessFileName(url, null, null)
+                    val fileName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    if (fileName.isEmpty() || fileName.contains("..")) {
+                        Toast.makeText(this@MainActivity, "Invalid filename", Toast.LENGTH_SHORT).show()
+                        return true
+                    }
                     val dmRequest = DownloadManager.Request(Uri.parse(url))
-                    dmRequest.setMimeType("application/vnd.android.package-archive")
+                    val ext = fileName.substringAfterLast('.', "").lowercase()
+                    val mime = android.webkit.MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+                    dmRequest.setMimeType(mime)
                     dmRequest.addRequestHeader("User-Agent", request.requestHeaders?.get("User-Agent") ?: webView.settings.userAgentString)
-                    val cookie = CookieManager.getInstance().getCookie(url)
-                    if (cookie != null) dmRequest.addRequestHeader("Cookie", cookie)
+                    if (url.startsWith("https://")) {
+                        val cookie = CookieManager.getInstance().getCookie(url)
+                        if (cookie != null) dmRequest.addRequestHeader("Cookie", cookie)
+                    }
                     dmRequest.setTitle(fileName)
                     dmRequest.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     dmRequest.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
