@@ -1,14 +1,20 @@
 package com.kryptos.browser
 
+import android.app.Activity
 import android.app.Dialog
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.Window
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -18,9 +24,26 @@ class PasswordManagerActivity : AppCompatActivity() {
     private lateinit var db: PasswordDatabaseHelper
     private lateinit var recycler: RecyclerView
     private lateinit var txtEmpty: TextView
+    private var isAuthenticated = false
+
+    private val authLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            isAuthenticated = true
+            loadPasswords()
+        } else {
+            Toast.makeText(this, "Authentication required to view passwords", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // FLAG_SECURE unconditional — screenshots + recents preview blocked
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+
         setContentView(R.layout.activity_password_manager)
 
         db = PasswordDatabaseHelper(this)
@@ -32,6 +55,38 @@ class PasswordManagerActivity : AppCompatActivity() {
             finish()
         }
 
+        // Don't load passwords until authenticated
+        recycler.visibility = View.GONE
+        txtEmpty.visibility = View.GONE
+
+        requestAuth()
+    }
+
+    private fun requestAuth() {
+        if (isAuthenticated) {
+            loadPasswords()
+            return
+        }
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+
+        if (km.isDeviceSecure) {
+            val intent = km.createConfirmDeviceCredentialIntent(
+                "Unlock Kryptos Vault",
+                "Authenticate to view saved passwords"
+            )
+            if (intent != null) {
+                authLauncher.launch(intent)
+                return
+            }
+        }
+
+        // No secure lock screen set — proceed with warning
+        Toast.makeText(
+            this,
+            "Warning: No device lock set. Set a screen lock in Settings to protect your passwords.",
+            Toast.LENGTH_LONG
+        ).show()
+        isAuthenticated = true
         loadPasswords()
     }
 
