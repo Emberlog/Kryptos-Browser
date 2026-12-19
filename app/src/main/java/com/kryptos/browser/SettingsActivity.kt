@@ -11,6 +11,8 @@ import android.widget.LinearLayout
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.view.Window
 import android.webkit.CookieManager
 import android.webkit.WebStorage
@@ -556,6 +558,7 @@ class SettingsActivity : AppCompatActivity() {
                         setRequestProperty("Accept", "application/octet-stream")
                     }
                     connection.connect()
+                    val code = connection.responseCode
                     if (code in 300..399 && redirects < 5) {
                         val location = connection.getHeaderField("Location") ?: break
                         connection.disconnect()
