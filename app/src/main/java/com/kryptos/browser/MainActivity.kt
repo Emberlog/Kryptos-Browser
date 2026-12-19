@@ -1043,8 +1043,115 @@ class MainActivity : AppCompatActivity() {
 
         if (this::webView.isInitialized) {
             webView.visibility = View.VISIBLE
-            webView.loadUrl(defangedUrl)
+            if (defangedUrl.startsWith("http://")) {
+                handleHttpUrl(defangedUrl)
+            } else {
+                webView.loadUrl(defangedUrl)
+            }
         }
+    }
+
+    private fun checkHttpsAvailable(httpUrl: String): Boolean {
+        return try {
+            val httpsUrl = httpUrl.replaceFirst("http://", "https://")
+            val conn = (java.net.URL(httpsUrl).openConnection() as javax.net.ssl.HttpsURLConnection).apply {
+                requestMethod = "HEAD"
+                connectTimeout = 3000
+                readTimeout = 3000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
+            }
+            conn.connect()
+            val code = conn.responseCode
+            conn.disconnect()
+            code in 100..599
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun handleHttpUrl(httpUrl: String) {
+        if (pendingHttpCheck) return
+        val defanged = defangUrl(httpUrl)
+
+        // Tor mode: IP leak avoid — availability check skip, seedha dangerous dialog
+        if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
+            showDangerousSiteDialog(defanged)
+            return
+        }
+
+        pendingHttpCheck = true
+        Toast.makeText(this, "Checking secure connection...", Toast.LENGTH_SHORT).show()
+        Thread {
+            val httpsAvailable = checkHttpsAvailable(defanged)
+            runOnUiThread {
+                pendingHttpCheck = false
+                if (httpsAvailable) showSecureAvailableDialog(defanged)
+                else showDangerousSiteDialog(defanged)
+            }
+        }.start()
+    }
+
+    private fun showSecureAvailableDialog(httpUrl: String) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_custom)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCancelable(false)
+
+        val title = dialog.findViewById<TextView>(R.id.dialog_title)
+        val message = dialog.findViewById<TextView>(R.id.dialog_message)
+        val btnCancel = dialog.findViewById<TextView>(R.id.btn_dialog_cancel)
+        val btnConfirm = dialog.findViewById<TextView>(R.id.btn_dialog_confirm)
+
+        title.text = "Secure Connection Available"
+        message.text = "This site supports HTTPS. Load the secure version instead of HTTP?"
+        btnConfirm.text = "Load HTTPS"
+        btnCancel.text = "Continue HTTP"
+
+        btnCancel.setOnClickListener {
+            dialog.dismiss()
+            if (this::webView.isInitialized) {
+                webView.visibility = View.VISIBLE
+                webView.loadUrl(httpUrl)
+            }
+        }
+        btnConfirm.setOnClickListener {
+            dialog.dismiss()
+            if (this::webView.isInitialized) {
+                webView.visibility = View.VISIBLE
+                webView.loadUrl(httpUrl.replaceFirst("http://", "https://"))
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showDangerousSiteDialog(httpUrl: String) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_custom)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCancelable(false)
+
+        val title = dialog.findViewById<TextView>(R.id.dialog_title)
+        val message = dialog.findViewById<TextView>(R.id.dialog_message)
+        val btnCancel = dialog.findViewById<TextView>(R.id.btn_dialog_cancel)
+        val btnConfirm = dialog.findViewById<TextView>(R.id.btn_dialog_confirm)
+
+        title.text = "This Site Is Not Secure"
+        message.text = "This site cannot be loaded over HTTPS. Your connection will not be encrypted and could be intercepted by attackers. Continue anyway?"
+        btnConfirm.text = "Continue Anyway"
+        btnCancel.text = "Cancel"
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            dialog.dismiss()
+            if (this::webView.isInitialized) {
+                webView.visibility = View.VISIBLE
+                webView.loadUrl(httpUrl)
+            }
+        }
+        dialog.show()
     }
 
     private fun showHomepageUI() {
@@ -1625,6 +1732,12 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) { e.printStackTrace() }
             }
 
+                        // HTTP intercept — must happen BEFORE defang so dialog gets clean URL
+            if (url.startsWith("http://")) {
+                handleHttpUrl(url)
+                return true
+            }
+
             val defangedUrl = defangUrl(url)
             if (url != defangedUrl) {
                 view?.loadUrl(defangedUrl)
@@ -1632,7 +1745,6 @@ class MainActivity : AppCompatActivity() {
             }
             return false
         }
-
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
 
@@ -1686,6 +1798,7 @@ class MainActivity : AppCompatActivity() {
             super.onReceivedError(view, request, error)
             if (request?.isForMainFrame == true) {
                 lastFailedUrl = request.url?.toString()
+               private var pendingHttpCheck = false
                 errorContainer?.visibility = View.VISIBLE
                 homepageContainer?.visibility = View.GONE
             }
