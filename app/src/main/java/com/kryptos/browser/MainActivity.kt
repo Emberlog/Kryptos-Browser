@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     private var lastActiveTabId: String? = null
 
     private var lastFailedUrl: String? = null
+    private var pendingHttpCheck = false
     private lateinit var prefs: android.content.SharedPreferences
     private var trackerCount = 0
 
@@ -316,16 +317,12 @@ class MainActivity : AppCompatActivity() {
             TabManager.loadTabsFromPrefs(this)
         }
         lastActiveTabId = TabManager.getActiveTab()?.id
-        lastActiveTabId = TabManager.getActiveTab()?.id
 
         // Fresh launch (app was closed/killed): homepage force karo
         val isFreshLaunch = savedInstanceState == null && intent?.action != Intent.ACTION_VIEW
         if (isFreshLaunch) {
             ensureHomepageTabActive()
         }
-
-        renderSpeedDials()
-        checkAndClearCache()
 
         renderSpeedDials()
         checkAndClearCache()
@@ -1864,10 +1861,9 @@ class MainActivity : AppCompatActivity() {
 
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
             super.onReceivedError(view, request, error)
-            if (request?.isForMainFrame == true) {
-                lastFailedUrl = request.url?.toString()
-               private var pendingHttpCheck = false
-                errorContainer?.visibility = View.VISIBLE
+        if (request?.isForMainFrame == true) {
+            lastFailedUrl = request.url?.toString()
+            errorContainer?.visibility = View.VISIBLE
                 homepageContainer?.visibility = View.GONE
             }
         }
