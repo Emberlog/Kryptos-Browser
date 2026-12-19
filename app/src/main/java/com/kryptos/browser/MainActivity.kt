@@ -390,8 +390,14 @@ class MainActivity : AppCompatActivity() {
                 isUpdatingUrl = false
             }
         } else if (intent.action == "ACTION_OPEN_SEARCH") {
-            // NEW: Trigger Voice Search Directly
-            startCustomVoiceSearch()
+            addressBar?.requestFocus()
+            addressBar?.setText("")
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(addressBar, InputMethodManager.SHOW_IMPLICIT)
+        } else if (intent.action == "ACTION_VOICE_SEARCH") {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startCustomVoiceSearch()
+            }
         } else if (intent.action == "ACTION_OPEN_INCOGNITO") {
             // ... (Incognito logic)
         }
