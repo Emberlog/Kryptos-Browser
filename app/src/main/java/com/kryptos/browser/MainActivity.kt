@@ -1076,7 +1076,7 @@ class MainActivity : AppCompatActivity() {
             searchEngines[safeIndex].second + Uri.encode(input)
         }
 
-        // Kryptos Search Mode: per-tab state set/clear
+        // Kryptos Search Mode: per-tab state set/clear based on input type
         val activeTab = TabManager.getActiveTab()
         if (activeTab != null) {
             if (!isUrlInput && searchEngines[safeIndex].first == "Brave Search") {
@@ -1110,6 +1110,7 @@ class MainActivity : AppCompatActivity() {
             addressBar?.setText(defangedUrl)
         }
         isUpdatingUrl = false
+
         if (this::webView.isInitialized) {
             webView.visibility = View.VISIBLE
             if (defangedUrl.startsWith("http://")) {
@@ -1862,13 +1863,14 @@ class MainActivity : AppCompatActivity() {
                 when {
                     isKryptosUrl -> activeTab.searchMode = true
                     isBraveSearch && activeTab.searchMode -> {
+                        // Continuing within session (pagination / related search)
                         activeTab.kryptosSearchUrls.add(url)
                     }
                     else -> activeTab.searchMode = false
                 }
             }
 
-            // Address bar display
+            // Address bar — `kryptos ⋅ X` in Kryptos mode, real URL otherwise
             isUpdatingUrl = true
             val displayUrl = if (activeTab?.searchMode == true && url != null && url.startsWith("https://search.brave.com/search")) {
                 val q = Uri.parse(url).getQueryParameter("q") ?: ""
