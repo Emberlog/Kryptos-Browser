@@ -1879,11 +1879,13 @@ class MainActivity : AppCompatActivity() {
 
             // Address bar — `kryptos ⋅ X` in Kryptos mode, real URL otherwise
             isUpdatingUrl = true
-            val displayUrl = if (activeTab?.searchMode == true && url != null && url.startsWith("https://search.brave.com/search")) {
-                val q = Uri.parse(url).getQueryParameter("q") ?: ""
-                "kryptos ⋅ $q"
-            } else {
-                url ?: "kryptos://home"
+            val displayUrl = when {
+                activeTab?.searchMode == true && url != null && url.startsWith("https://search.brave.com/search") -> {
+                    val q = Uri.parse(url).getQueryParameter("q") ?: ""
+                    "kryptos ⋅ $q"
+                }
+                url == null || url == "about:blank" -> "kryptos://home"
+                else -> url
             }
             addressBar?.setText(displayUrl)
             isUpdatingUrl = false
