@@ -68,6 +68,11 @@ object TabManager {
                 obj.put("id", tab.id)
                 obj.put("title", tab.title)
                 obj.put("url", tab.url)
+                obj.put("searchMode", tab.searchMode)
+                if (tab.lockedQuery != null) obj.put("lockedQuery", tab.lockedQuery) else obj.put("lockedQuery", JSONObject.NULL)
+                val urlsArr = JSONArray()
+                tab.kryptosSearchUrls.forEach { urlsArr.put(it) }
+                obj.put("kryptosSearchUrls", urlsArr)
                 jsonArray.put(obj)
             }
             context.getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
@@ -85,11 +90,19 @@ object TabManager {
                 tabsList.clear()
                 for (i in 0 until jsonArray.length()) {
                     val obj = jsonArray.getJSONObject(i)
+                    val urlsArr = obj.optJSONArray("kryptosSearchUrls")
+                    val urlsSet = mutableSetOf<String>()
+                    if (urlsArr != null) {
+                        for (j in 0 until urlsArr.length()) urlsSet.add(urlsArr.getString(j))
+                    }
                     val tab = Tab(
                         id = obj.getString("id"),
                         title = obj.getString("title"),
                         url = obj.getString("url"),
-                        isIncognito = false
+                        isIncognito = false,
+                        searchMode = obj.optBoolean("searchMode", false),
+                        lockedQuery = if (obj.isNull("lockedQuery")) null else obj.optString("lockedQuery", null),
+                        kryptosSearchUrls = urlsSet
                     )
                     tabsList.add(tab)
                 }
@@ -105,5 +118,8 @@ data class Tab(
     var url: String,
     var isActive: Boolean = false,
     var isIncognito: Boolean = false,
-    var webViewState: Bundle? = null // NEW: Saves WebView state for tab switching
+    var webViewState: Bundle? = null,
+    var searchMode: Boolean = false,
+    var lockedQuery: String? = null,
+    var kryptosSearchUrls: MutableSet<String> = mutableSetOf()
 )
