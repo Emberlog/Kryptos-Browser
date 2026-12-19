@@ -174,12 +174,16 @@ class SettingsActivity : AppCompatActivity() {
                 val cookieManager = CookieManager.getInstance()
                 cookieManager.removeAllCookies(null)
                 cookieManager.flush()
-
+                
                 val historyDb = HistoryDatabaseHelper(this)
                 historyDb.clearHistory()
-
+                
                 val bookmarkDb = BookmarkDatabaseHelper(this)
                 bookmarkDb.clearBookmarks()
+                
+                deleteDatabase("KryptosSmartDials.db")
+                deleteDatabase("KryptosDownloads.db")
+                prefs.edit().remove("saved_tabs").apply()
 
                 TabManager.resetAllTabs()
 
@@ -231,6 +235,47 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun verifyApkSignature(apkFile: File): Boolean {
+        return try {
+            val pm = packageManager
+            val newInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNATURES)
+            } ?: return false
+
+            val newSigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                newInfo.signingInfo?.apkContentsSigners ?: return false
+            } else {
+                @Suppress("DEPRECATION")
+                newInfo.signatures ?: return false
+            }
+
+            val currentInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+            }
+
+            val currentSigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                currentInfo.signingInfo?.apkContentsSigners ?: return false
+            } else {
+                @Suppress("DEPRECATION")
+                currentInfo.signatures ?: return false
+            }
+
+            if (newSigs.size != currentSigs.size) return false
+            for (i in newSigs.indices) {
+                if (!newSigs[i].toByteArray().contentEquals(currentSigs[i].toByteArray())) return false
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         val apkToInstall = pendingUpdateFile
@@ -241,8 +286,11 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
     }
-
     private fun showCheckingDialog() {
+        if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
+            showCustomToast("Update check disabled while Tor is active. Toggle Tor off to check.")
+            return
+        }
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_custom)
@@ -262,7 +310,7 @@ class SettingsActivity : AppCompatActivity() {
 
         Thread {
             try {
-                val url = URL("https://api.github.com/repos/RishabhIsGreat77/Kryptos-Browser/releases/latest")
+                val url = URL("https://api.github.com/repos/Emberlog/Kryptos-Browser/releases/latest")
                 val connection = (url.openConnection() as HttpsURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 15000
@@ -348,9 +396,11 @@ class SettingsActivity : AppCompatActivity() {
         }
         dialog.show()
     }
-
     private fun sendBugReport(description: String) {
-        // Show loading (optional)
+        if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
+            showCustomToast("Bug reports disabled while Tor is active. Toggle Tor off to send.")
+            return
+        }
         val progressDialog = android.app.ProgressDialog(this)
         progressDialog.setMessage("Sending report...")
         progressDialog.setCancelable(false)
@@ -475,6 +525,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun downloadAndInstallApk(apkUrl: String) {
+        if (!apkUrl.startsWith("https://")) {
+            showCustomToast("Update URL is not HTTPS. Aborted for security.")
+            return
+        }
         val progressDialog = android.app.ProgressDialog(this)
         progressDialog.setMessage("Downloading update...")
         progressDialog.setCancelable(false)
@@ -484,7 +538,8 @@ class SettingsActivity : AppCompatActivity() {
             try {
                 try { CookieManager.getInstance().flush() } catch (e: Exception) { }
 
-                val targetDir = externalCacheDir ?: cacheDir
+                val targetDir = File(cacheDir, "updates")
+                if (!targetDir.exists()) targetDir.mkdirs()
                 val apkFile = File(targetDir, "kryptos_update.apk")
                 if (apkFile.exists()) apkFile.delete()
 
@@ -501,10 +556,12 @@ class SettingsActivity : AppCompatActivity() {
                         setRequestProperty("Accept", "application/octet-stream")
                     }
                     connection.connect()
-                    val code = connection.responseCode
                     if (code in 300..399 && redirects < 5) {
                         val location = connection.getHeaderField("Location") ?: break
                         connection.disconnect()
+                        if (!location.startsWith("https://")) {
+                            throw Exception("Insecure redirect detected — aborting.")
+                        }
                         currentUrl = location
                         redirects++
                     } else {
@@ -540,6 +597,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun installApk(apkFile: File) {
+        if (!verifyApkSignature(apkFile)) {
+            showCustomToast("Update signature verification failed. Install aborted.")
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!packageManager.canRequestPackageInstalls()) {
                 pendingUpdateFile = apkFile
