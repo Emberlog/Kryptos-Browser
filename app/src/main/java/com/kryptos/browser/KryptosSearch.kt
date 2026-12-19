@@ -1,12 +1,19 @@
 package com.kryptos.browser
 
+import android.content.Context
 import android.webkit.JavascriptInterface
 
 object KryptosSearch {
 
-    class ModeBridge {
+    class ModeBridge(private val appContext: Context) {
         @JavascriptInterface
         fun isSearchMode(): Boolean = TabManager.getActiveTab()?.searchMode == true
+
+        @JavascriptInterface
+        fun isLightTheme(): Boolean {
+            return !appContext.getSharedPreferences("kryptos_prefs", Context.MODE_PRIVATE)
+                .getBoolean("dark_mode", false)
+        }
     }
 
     val BRAVE_ORIGINS = setOf(
@@ -15,7 +22,8 @@ object KryptosSearch {
     )
 
     private const val CUSTOM_CSS = """
-:root {
+/* === Base: Dark theme (default) === */
+body.kryptos-search-theme {
   --bg-page: #0c0f12;
   --bg-card: #171a1e;
   --bg-chip: #1e2329;
@@ -23,24 +31,33 @@ object KryptosSearch {
   --text-main: #eef2f6;
   --text-muted: #9aa3ad;
   --accent: #22b8cf;
-}
-
-body.kryptos-search-theme {
   background: var(--bg-page) !important;
   color: var(--text-main) !important;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
   margin: 0 !important;
-  padding: 16px !important;
+  padding: 20px !important;
 }
 
+/* === Light theme override === */
+body.kryptos-search-theme.kryptos-light {
+  --bg-page: #F8F9FA;
+  --bg-card: #FFFFFF;
+  --bg-chip: #F3F4F6;
+  --border-card: #E5E7EB;
+  --text-main: #111827;
+  --text-muted: #6B7280;
+  --accent: #00C853;
+}
+
+/* Header */
 .kryptos-header {
-  margin: 8px 0 14px !important;
+  margin: 8px 0 20px !important;
   padding: 0 !important;
 }
 
 .kryptos-title {
   margin: 0 !important;
-  font-size: 20px !important;
+  font-size: 21px !important;
   font-weight: 800 !important;
   letter-spacing: 0.4px !important;
   text-transform: uppercase !important;
@@ -52,38 +69,39 @@ body.kryptos-search-theme {
 }
 
 .kryptos-subtitle {
-  margin: 4px 0 0 !important;
+  margin: 6px 0 0 !important;
   font-size: 13px !important;
   color: var(--text-muted) !important;
 }
 
 .kryptos-count {
-  margin: 12px 0 16px !important;
+  margin: 16px 0 20px !important;
   font-size: 14px !important;
   color: var(--text-muted) !important;
 }
 
+/* Cards — larger spacing for less congestion */
 .kryptos-card {
   background: var(--bg-card) !important;
   border: 1px solid var(--border-card) !important;
   border-radius: 16px !important;
-  padding: 16px !important;
-  margin-bottom: 14px !important;
+  padding: 18px !important;
+  margin-bottom: 18px !important;
   display: block !important;
   box-shadow: none !important;
 }
 
 .kryptos-card-title {
-  margin: 0 0 6px !important;
-  font-size: 18px !important;
-  line-height: 1.3 !important;
+  margin: 0 0 8px !important;
+  font-size: 19px !important;
+  line-height: 1.35 !important;
   font-weight: 600 !important;
   color: var(--text-main) !important;
   text-decoration: none !important;
 }
 
 .kryptos-card-url {
-  margin: 0 0 12px !important;
+  margin: 0 0 14px !important;
   font-size: 13px !important;
   color: var(--text-muted) !important;
   word-break: break-all !important;
@@ -102,42 +120,63 @@ body.kryptos-search-theme {
 .kryptos-card-snippet {
   margin: 0 !important;
   font-size: 14px !important;
-  line-height: 1.5 !important;
-  color: #d6dde3 !important;
+  line-height: 1.6 !important;
+  color: var(--text-main) !important;
+  opacity: 0.85 !important;
 }
 
+/* Tags */
 .kryptos-tags {
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 8px !important;
-  margin-top: 14px !important;
+  margin-top: 16px !important;
 }
 
 .kryptos-tag {
   background: var(--bg-chip) !important;
-  border: 1px solid #303741 !important;
-  color: #cfd6dd !important;
+  border: 1px solid var(--border-card) !important;
+  color: var(--text-main) !important;
   font-size: 12px !important;
   padding: 6px 12px !important;
   border-radius: 999px !important;
   text-decoration: none !important;
+  opacity: 0.85 !important;
 }
 
-/* Hide Brave-branded chrome that conflicts with custom header */
-body.kryptos-search-theme header,
-body.kryptos-search-theme [role="banner"] {
-  background: var(--bg-page) !important;
-  border-color: var(--border-card) !important;
-  color: var(--text-main) !important;
+/* Hide Brave-branded logos on search bar (JS injects Kryptos 'K') */
+body.kryptos-search-theme img[alt*="Brave" i],
+body.kryptos-search-theme img[alt*="brave" i],
+body.kryptos-search-theme [class*="brave-logo" i],
+body.kryptos-search-theme [class*="braveLogo" i] {
+  display: none !important;
 }
 
-/* Links — accent color */
+.kryptos-logo-text {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-weight: 800 !important;
+  font-size: 22px !important;
+  color: var(--accent) !important;
+  margin: 0 8px !important;
+}
+
+/* Links */
 body.kryptos-search-theme a {
   color: var(--accent) !important;
 }
 body.kryptos-search-theme .kryptos-card a,
 body.kryptos-search-theme .kryptos-card-title {
   color: var(--text-main) !important;
+}
+
+/* In-page search bar (Brave's own) — background theme match */
+body.kryptos-search-theme form input[type="search"],
+body.kryptos-search-theme form input[name="q"] {
+  background: var(--bg-chip) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-card) !important;
 }
 """
 
@@ -160,10 +199,13 @@ body.kryptos-search-theme .kryptos-card-title {
         (document.head || document.documentElement).appendChild(s);
     }
 
-    function addBodyClass() {
-        if (document.body && !document.body.classList.contains('kryptos-search-theme')) {
-            document.body.classList.add('kryptos-search-theme');
-        }
+    function applyTheme() {
+        if (!document.body) return;
+        var isLight = false;
+        try { isLight = window.KryptosMode && window.KryptosMode.isLightTheme(); } catch (e) {}
+        if (isLight) document.body.classList.add('kryptos-light');
+        else document.body.classList.remove('kryptos-light');
+        document.body.classList.add('kryptos-search-theme');
     }
 
     function injectHeader() {
@@ -204,54 +246,67 @@ body.kryptos-search-theme .kryptos-card-title {
 
         cards.forEach(function(card) {
             if (card.classList.contains('kryptos-card')) return;
-            // Must have meaningful content
             if (!card.querySelector('a, h2, h3')) return;
 
             card.classList.add('kryptos-card');
 
             var title = card.querySelector('h2, h3, [class*="title"]');
-            if (title && !title.classList.contains('kryptos-card-title')) {
-                title.classList.add('kryptos-card-title');
-            }
+            if (title && !title.classList.contains('kryptos-card-title')) title.classList.add('kryptos-card-title');
 
             var url = card.querySelector('cite, [class*="url"]');
-            if (url && !url.classList.contains('kryptos-card-url')) {
-                url.classList.add('kryptos-card-url');
-            }
+            if (url && !url.classList.contains('kryptos-card-url')) url.classList.add('kryptos-card-url');
 
             var snippet = card.querySelector('[class*="description"], p');
-            if (snippet && !snippet.classList.contains('kryptos-card-snippet')) {
-                snippet.classList.add('kryptos-card-snippet');
-            }
+            if (snippet && !snippet.classList.contains('kryptos-card-snippet')) snippet.classList.add('kryptos-card-snippet');
 
             var thumb = card.querySelector('img');
-            if (thumb && !thumb.classList.contains('kryptos-card-thumb')) {
-                thumb.classList.add('kryptos-card-thumb');
-            }
+            if (thumb && !thumb.classList.contains('kryptos-card-thumb')) thumb.classList.add('kryptos-card-thumb');
 
-            // Tags inside card
             var tags = card.querySelectorAll('[class*="tag"], [class*="chip"], [class*="pill"]');
             tags.forEach(function(t) {
-                if (!t.classList.contains('kryptos-tag') && t.children.length <= 1) {
-                    t.classList.add('kryptos-tag');
-                }
+                if (!t.classList.contains('kryptos-tag') && t.children.length <= 1) t.classList.add('kryptos-tag');
             });
         });
     }
 
-    var running = false;
-    var pending = false;
+    function replaceBraveLogos() {
+        var selectors = [
+            'img[alt*="Brave" i]',
+            'img[alt*="brave" i]',
+            '[class*="brave-logo" i]',
+            '[class*="braveLogo" i]',
+            '[aria-label*="Brave" i]',
+            '[data-testid*="brave-logo" i]'
+        ];
+        selectors.forEach(function(sel) {
+            try {
+                document.querySelectorAll(sel).forEach(function(el) {
+                    if (el.dataset.kryptosReplaced) return;
+                    if (el.closest && el.closest('.kryptos-card')) return;
+                    el.dataset.kryptosReplaced = '1';
+                    el.style.setProperty('display', 'none', 'important');
+                    var k = document.createElement('span');
+                    k.className = 'kryptos-logo-text';
+                    k.textContent = 'K';
+                    if (el.parentNode) el.parentNode.insertBefore(k, el);
+                });
+            } catch (e) {}
+        });
+    }
+
+    var running = false, pending = false;
 
     function apply() {
         if (running) { pending = true; return; }
         running = true;
         try {
             injectStyle();
-            addBodyClass();
             if (document.body) {
+                applyTheme();
                 injectHeader();
                 decorateCount();
                 decorateCards();
+                replaceBraveLogos();
             }
         } catch (e) {}
         running = false;
@@ -265,4 +320,4 @@ body.kryptos-search-theme .kryptos-card-title {
     observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
 """.trimIndent()
-}
+}s
