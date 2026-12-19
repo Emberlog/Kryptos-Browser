@@ -66,6 +66,24 @@ class DownloadsActivity : AppCompatActivity() {
 
     private fun openFile(item: DownloadItem) {
         val file = File(item.path)
+        if (!file.exists()) {
+            Toast.makeText(this, "File not found on device", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // F-13b: Canonical path check — sirf Download/ folder ke andar ki files allow
+        val canonicalFile = try { file.canonicalPath } catch (e: Exception) {
+            Toast.makeText(this, "Invalid file path", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val downloadsDir = android.os.Environment
+            .getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            .canonicalPath
+        if (!canonicalFile.startsWith(downloadsDir + File.separator)) {
+            Toast.makeText(this, "Access denied: file outside Downloads folder", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         if (file.exists()) {
             try {
                 val extension = file.extension.lowercase()
