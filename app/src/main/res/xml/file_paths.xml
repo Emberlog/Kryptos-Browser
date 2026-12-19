@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <cache-path name="apk_cache" path="." />
-    <external-cache-path name="apk_external_cache" path="." />
-    <!-- Added Downloads folder path -->
+    <!-- Auto-updater APK cache only (F-04: downloads ab cacheDir/updates mein jaate hain) -->
+    <cache-path name="apk_cache" path="updates/" />
+    <!-- User downloads folder only -->
     <external-path name="downloads" path="Download/" />
-    <external-path name="external_files" path="." />
 </paths>
