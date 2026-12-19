@@ -1069,10 +1069,25 @@ class MainActivity : AppCompatActivity() {
         addressBar?.clearFocus()
 
         val safeIndex = selectedEngineIndex.coerceIn(0, searchEngines.lastIndex)
-        val url = if (input.contains(".") && !input.contains(" ")) {
+        val isUrlInput = input.contains(".") && !input.contains(" ")
+        val url = if (isUrlInput) {
             if (input.startsWith("http://") || input.startsWith("https://")) input else "https://$input"
         } else {
             searchEngines[safeIndex].second + Uri.encode(input)
+        }
+
+        // Kryptos Search Mode: per-tab state set/clear
+        val activeTab = TabManager.getActiveTab()
+        if (activeTab != null) {
+            if (!isUrlInput && searchEngines[safeIndex].first == "Brave Search") {
+                activeTab.searchMode = true
+                activeTab.lockedQuery = input
+                activeTab.kryptosSearchUrls.add(url)
+            } else {
+                activeTab.searchMode = false
+                activeTab.lockedQuery = null
+                if (isUrlInput) activeTab.kryptosSearchUrls.remove(url)
+            }
         }
 
         TabManager.updateActiveTabTitle(url, url)
@@ -1089,9 +1104,12 @@ class MainActivity : AppCompatActivity() {
 
         val defangedUrl = defangUrl(url)
         isUpdatingUrl = true
-        addressBar?.setText(defangedUrl)
+        if (activeTab?.searchMode == true && activeTab.lockedQuery != null) {
+            addressBar?.setText("kryptos ⋅ ${activeTab.lockedQuery}")
+        } else {
+            addressBar?.setText(defangedUrl)
+        }
         isUpdatingUrl = false
-
         if (this::webView.isInitialized) {
             webView.visibility = View.VISIBLE
             if (defangedUrl.startsWith("http://")) {
@@ -1268,6 +1286,14 @@ class MainActivity : AppCompatActivity() {
 
         webView.webViewClient = KryptosWebViewClient()
         webView.webChromeClient = KryptosWebChromeClient()
+
+        // Kryptos Search Mode: JS bridge + document-start script (FOUC prevention)
+        webView.addJavascriptInterface(KryptosSearch.ModeBridge(), "KryptosMode")
+        androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+            webView,
+            KryptosSearch.DOC_START_JS,
+            KryptosSearch.BRAVE_ORIGINS
+        )
 
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, contentLength ->
             if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
@@ -1828,12 +1854,32 @@ class MainActivity : AppCompatActivity() {
                 startTrackingTime()
             }
 
+            // Kryptos Search Mode detection — per-URL, no global state
+            val activeTab = TabManager.getActiveTab()
+            if (activeTab != null && url != null && url != "about:blank") {
+                val isKryptosUrl = activeTab.kryptosSearchUrls.contains(url)
+                val isBraveSearch = url.startsWith("https://search.brave.com/search")
+                when {
+                    isKryptosUrl -> activeTab.searchMode = true
+                    isBraveSearch && activeTab.searchMode -> {
+                        activeTab.kryptosSearchUrls.add(url)
+                    }
+                    else -> activeTab.searchMode = false
+                }
+            }
+
+            // Address bar display
             isUpdatingUrl = true
-            addressBar?.setText(if (url != "about:blank") url else "kryptos://home")
+            val displayUrl = if (activeTab?.searchMode == true && url != null && url.startsWith("https://search.brave.com/search")) {
+                val q = Uri.parse(url).getQueryParameter("q") ?: ""
+                "kryptos ⋅ $q"
+            } else {
+                url ?: "kryptos://home"
+            }
+            addressBar?.setText(displayUrl)
             isUpdatingUrl = false
             errorContainer?.visibility = View.GONE
         }
-
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             progressBar?.visibility = View.GONE
