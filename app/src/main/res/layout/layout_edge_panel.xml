@@ -15,7 +15,8 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="24dp">
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="20dp">
 
         <TextView
             android:layout_width="0dp"
@@ -26,13 +27,20 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
-        <ImageView
-            android:id="@+id/btn_close_panel"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
-            app:tint="#8B8B93" />
+        <FrameLayout
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_pill_dark">
+
+            <ImageView
+                android:id="@+id/btn_close_panel"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_menu_close_clear_cancel"
+                app:tint="#8B8B93" />
+        </FrameLayout>
     </LinearLayout>
 
     <View
@@ -44,13 +52,15 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingTop="8dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
             <!-- Section: Navigation -->
             <TextView
@@ -58,7 +68,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.1"
                 android:paddingHorizontal="24dp"
-                android:paddingVertical="8dp"
+                android:paddingVertical="10dp"
                 android:text="NAVIGATION"
                 android:textColor="#8B8B93"
                 android:textSize="11sp" />
@@ -68,51 +78,84 @@
                 android:id="@+id/menu_history"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@android:drawable/ic_menu_recent_history"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@android:drawable/ic_menu_recent_history"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:text="History"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="History"
-                    android:textColor="#FFFFFF"
-                    android:textSize="15sp" />
+                    android:text="›"
+                    android:textColor="#8B8B93"
+                    android:textSize="20sp" />
             </LinearLayout>
 
-            <!-- Bookmarks -->
+            <!-- Bookmarks (highlighted/selected state) -->
             <LinearLayout
                 android:id="@+id/menu_bookmarks"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginVertical="2dp"
+                android:background="@drawable/bg_pill_dark"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@drawable/ic_star_empty"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_star_empty"
+                        app:tint="#00E676" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:text="Bookmarks"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Bookmarks"
-                    android:textColor="#FFFFFF"
-                    android:textSize="15sp" />
+                    android:text="›"
+                    android:textColor="#8B8B93"
+                    android:textSize="20sp" />
             </LinearLayout>
 
             <!-- Downloads -->
@@ -120,31 +163,48 @@
                 android:id="@+id/menu_downloads"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@android:drawable/stat_sys_download"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@android:drawable/stat_sys_download"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:text="Downloads"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Downloads"
-                    android:textColor="#FFFFFF"
-                    android:textSize="15sp" />
+                    android:text="›"
+                    android:textColor="#8B8B93"
+                    android:textSize="20sp" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginVertical="8dp"
+                android:layout_marginHorizontal="24dp"
+                android:layout_marginVertical="12dp"
                 android:background="#242429" />
 
             <!-- Section: Tools -->
@@ -153,7 +213,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.1"
                 android:paddingHorizontal="24dp"
-                android:paddingVertical="8dp"
+                android:paddingVertical="10dp"
                 android:text="TOOLS"
                 android:textColor="#8B8B93"
                 android:textSize="11sp" />
@@ -163,22 +223,31 @@
                 android:id="@+id/menu_incognito"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@drawable/ic_incognito"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_incognito"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
                     android:text="Incognito Mode"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
@@ -189,100 +258,143 @@
                 android:id="@+id/menu_reader_mode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@android:drawable/ic_menu_sort_alphabetically"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@android:drawable/ic_menu_sort_alphabetically"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
                     android:text="Reader Mode"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
             </LinearLayout>
 
-            <!-- Desktop Site -->
+            <!-- Desktop Site (with switch) -->
             <LinearLayout
                 android:id="@+id/menu_desktop_site"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@android:drawable/ic_menu_view"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@android:drawable/ic_menu_view"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
                     android:text="Desktop Site"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
+
+                <Switch
+                    android:id="@+id/switch_desktop_site"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="false"
+                    android:focusable="false" />
             </LinearLayout>
 
-            <!-- Video Download (Moved up, V6 badge removed) -->
+            <!-- Video Download -->
             <LinearLayout
                 android:id="@+id/menu_video_download"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@android:drawable/ic_menu_camera"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@android:drawable/ic_menu_camera"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
                     android:text="Video Download"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
             </LinearLayout>
 
-            <!-- Passwords (Moved up, V6 badge removed) -->
+            <!-- Passwords -->
             <LinearLayout
                 android:id="@+id/menu_passwords"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="12dp"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="14dp">
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp">
 
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="16dp"
-                    android:src="@android:drawable/ic_lock_lock"
-                    app:tint="#8B8B93" />
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_pill_dark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:src="@android:drawable/ic_lock_lock"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
                     android:text="Passwords"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp" />
@@ -305,18 +417,26 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="24dp"
-        android:paddingVertical="16dp">
+        android:paddingVertical="14dp">
 
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginEnd="16dp"
-            android:src="@android:drawable/ic_menu_preferences"
-            app:tint="#8B8B93" />
+        <FrameLayout
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_pill_dark">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@android:drawable/ic_menu_preferences"
+                app:tint="#8B8B93" />
+        </FrameLayout>
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
             android:text="Settings"
             android:textColor="#8B8B93"
             android:textSize="15sp" />
