@@ -1102,7 +1102,6 @@ class MainActivity : AppCompatActivity() {
 
         settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
 
-        webView.addJavascriptInterface(WebAppInterface(), "Android")
         webView.webViewClient = KryptosWebViewClient()
         webView.webChromeClient = KryptosWebChromeClient()
 
@@ -1563,88 +1562,6 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    inner class WebAppInterface {
-        @JavascriptInterface
-        fun savePassword(username: String, password: String) {
-            runOnUiThread {
-                val domain = UrlUtils.getBaseDomain(webView.url ?: "") ?: return@runOnUiThread
-                if (username.isNotEmpty() && password.isNotEmpty()) showSavePasswordPrompt(domain, username, password)
-            }
-        }
-
-        @JavascriptInterface
-        fun getPassword(): String {
-            val domain = UrlUtils.getBaseDomain(webView.url ?: "") ?: return ""
-            val creds = passwordDb.getPassword(domain) ?: return ""
-            return "${creds.first}:::${creds.second}"
-        }
-    }
-
-    private fun showSavePasswordPrompt(domain: String, username: String, password: String) {
-        val existing = passwordDb.getPassword(domain)
-        if (existing != null && existing.first == username && existing.second == password) return
-
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setContentView(R.layout.dialog_save_password)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val txtDomain = dialog.findViewById<TextView>(R.id.dialog_domain_text)
-        val etName = dialog.findViewById<EditText>(R.id.dialog_password_name)
-        val btnCancel = dialog.findViewById<TextView>(R.id.btn_dialog_cancel_pass)
-        val btnSave = dialog.findViewById<TextView>(R.id.btn_dialog_save_pass)
-
-        txtDomain.text = "For $domain"
-
-        btnCancel.setOnClickListener { dialog.dismiss() }
-        btnSave.setOnClickListener {
-            val accountName = etName.text.toString().trim().ifEmpty { domain }
-            passwordDb.savePassword(domain, accountName, username, password)
-            Toast.makeText(this, "Password saved successfully", Toast.LENGTH_SHORT).show()
-            dialog.dismiss()
-        }
-        dialog.show()
-    }
-
-    private fun injectPasswordScripts() {
-        val autoFillJS = """
-            (function() {
-                var userFields = document.querySelectorAll('input[type="text"], input[type="email"], input[name*="user"], input[name*="email"]');
-                var passFields = document.querySelectorAll('input[type="password"]');
-                if (userFields.length > 0 && passFields.length > 0) {
-                    var creds = window.Android.getPassword();
-                    if (creds && creds !== "") {
-                        var parts = creds.split(":::");
-                        if (parts.length === 2) {
-                            userFields[0].value = parts[0];
-                            passFields[0].value = parts[1];
-                            userFields[0].dispatchEvent(new Event('input', { bubbles: true }));
-                            passFields[0].dispatchEvent(new Event('input', { bubbles: true }));
-                        }
-                    }
-                }
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(autoFillJS, null)
-        val autoCaptureJS = """
-            (function() {
-                function checkAndSave() {
-                    var passField = document.querySelector('input[type="password"]');
-                    var userField = document.querySelector('input[type="text"], input[type="email"]');
-                    if (passField && userField && passField.value.length > 0 && userField.value.length > 0) {
-                        window.Android.savePassword(userField.value, passField.value);
-                    }
-                }
-                document.addEventListener('click', function(e) {
-                    if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.getAttribute('role') === 'button') checkAndSave();
-                }, true);
-                document.addEventListener('keydown', function(e) {
-                    if(e.key === 'Enter') checkAndSave();
-                }, true);
-            })();
-        """.trimIndent()
-    }
-
     inner class KryptosWebViewClient : WebViewClient() {
 
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
@@ -1763,7 +1680,6 @@ class MainActivity : AppCompatActivity() {
 
             startTrackingTime()
             renderSpeedDials()
-            injectPasswordScripts()
         }
 
         override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
