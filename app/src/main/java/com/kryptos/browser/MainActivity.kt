@@ -232,6 +232,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val searchEngines = listOf(
+        Pair("Kryptos Search", "https://search.brave.com/search?q="),
         Pair("Google", "https://www.google.com/search?q="),
         Pair("Bing", "https://www.bing.com/search?q="),
         Pair("DuckDuckGo", "https://duckduckgo.com/?q="),
@@ -284,6 +285,13 @@ class MainActivity : AppCompatActivity() {
         smartDbHelper = SmartSpeedDialDatabaseHelper(this)
         passwordDb = PasswordDatabaseHelper(this)
 
+        // One-time migration — Kryptos Search as new default
+        if (!prefs.getBoolean("engine_v6_kryptos_default", false)) {
+            prefs.edit()
+                .putInt("default_search_engine", 0)
+                .putBoolean("engine_v6_kryptos_default", true)
+                .apply()
+        }
         selectedEngineIndex = prefs.getInt("default_search_engine", 0).coerceIn(0, searchEngines.lastIndex)
         trackerCount = prefs.getInt("tracker_count", 0)
 
@@ -1079,7 +1087,7 @@ class MainActivity : AppCompatActivity() {
         // Kryptos Search Mode: per-tab state set/clear based on input type
         val activeTab = TabManager.getActiveTab()
         if (activeTab != null) {
-            if (!isUrlInput && searchEngines[safeIndex].first == "Brave Search") {
+            if (!isUrlInput && url.startsWith("https://search.brave.com/search")) {
                 activeTab.searchMode = true
                 activeTab.lockedQuery = input
                 activeTab.kryptosSearchUrls.add(url)
@@ -1089,7 +1097,6 @@ class MainActivity : AppCompatActivity() {
                 if (isUrlInput) activeTab.kryptosSearchUrls.remove(url)
             }
         }
-
         TabManager.updateActiveTabTitle(url, url)
         homepageContainer?.visibility = View.GONE
         errorContainer?.visibility = View.GONE
@@ -1289,7 +1296,7 @@ class MainActivity : AppCompatActivity() {
         webView.webChromeClient = KryptosWebChromeClient()
 
         // Kryptos Search Mode: JS bridge + document-start script (FOUC prevention)
-        webView.addJavascriptInterface(KryptosSearch.ModeBridge(), "KryptosMode")
+        webView.addJavascriptInterface(KryptosSearch.ModeBridge(applicationContext), "KryptosMode")
         androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
             webView,
             KryptosSearch.DOC_START_JS,
