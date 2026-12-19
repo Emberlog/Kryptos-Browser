@@ -94,7 +94,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="center"
-                        android:src="@android:drawable/ic_menu_recent_history"
+                        android:src="@drawable/ic_history_clock"
                         app:tint="#FFFFFF" />
                 </FrameLayout>
 
@@ -115,7 +115,7 @@
                     android:textSize="20sp" />
             </LinearLayout>
 
-            <!-- Bookmarks (highlighted/selected state) -->
+            <!-- Bookmarks -->
             <LinearLayout
                 android:id="@+id/menu_bookmarks"
                 android:layout_width="match_parent"
@@ -179,7 +179,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="center"
-                        android:src="@android:drawable/stat_sys_download"
+                        android:src="@drawable/ic_download_tray"
                         app:tint="#FFFFFF" />
                 </FrameLayout>
 
@@ -274,7 +274,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="center"
-                        android:src="@android:drawable/ic_menu_sort_alphabetically"
+                        android:src="@drawable/ic_reader_text"
                         app:tint="#FFFFFF" />
                 </FrameLayout>
 
@@ -309,7 +309,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="center"
-                        android:src="@android:drawable/ic_menu_view"
+                        android:src="@drawable/ic_desktop_site"
                         app:tint="#FFFFFF" />
                 </FrameLayout>
 
@@ -351,7 +351,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="center"
-                        android:src="@android:drawable/ic_menu_camera"
+                        android:src="@drawable/ic_video_camera"
                         app:tint="#FFFFFF" />
                 </FrameLayout>
 
@@ -386,7 +386,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:layout_gravity="center"
-                        android:src="@android:drawable/ic_lock_lock"
+                        android:src="@drawable/ic_password_key"
                         app:tint="#FFFFFF" />
                 </FrameLayout>
 
@@ -428,7 +428,7 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:layout_gravity="center"
-                android:src="@android:drawable/ic_menu_preferences"
+                android:src="@drawable/ic_settings_sparkle"
                 app:tint="#8B8B93" />
         </FrameLayout>
 
