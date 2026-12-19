@@ -22,7 +22,6 @@ object KryptosSearch {
     )
 
     private const val CUSTOM_CSS = """
-/* === Base: Dark theme (default) === */
 body.kryptos-search-theme {
   --bg-page: #0c0f12;
   --bg-card: #171a1e;
@@ -38,7 +37,6 @@ body.kryptos-search-theme {
   padding: 20px !important;
 }
 
-/* === Light theme override === */
 body.kryptos-search-theme.kryptos-light {
   --bg-page: #F8F9FA;
   --bg-card: #FFFFFF;
@@ -49,7 +47,6 @@ body.kryptos-search-theme.kryptos-light {
   --accent: #00C853;
 }
 
-/* Header */
 .kryptos-header {
   margin: 8px 0 20px !important;
   padding: 0 !important;
@@ -80,7 +77,6 @@ body.kryptos-search-theme.kryptos-light {
   color: var(--text-muted) !important;
 }
 
-/* Cards — larger spacing for less congestion */
 .kryptos-card {
   background: var(--bg-card) !important;
   border: 1px solid var(--border-card) !important;
@@ -125,7 +121,6 @@ body.kryptos-search-theme.kryptos-light {
   opacity: 0.85 !important;
 }
 
-/* Tags */
 .kryptos-tags {
   display: flex !important;
   flex-wrap: wrap !important;
@@ -144,7 +139,6 @@ body.kryptos-search-theme.kryptos-light {
   opacity: 0.85 !important;
 }
 
-/* Hide Brave-branded logos on search bar (JS injects Kryptos 'K') */
 body.kryptos-search-theme img[alt*="Brave" i],
 body.kryptos-search-theme img[alt*="brave" i],
 body.kryptos-search-theme [class*="brave-logo" i],
@@ -162,16 +156,15 @@ body.kryptos-search-theme [class*="braveLogo" i] {
   margin: 0 8px !important;
 }
 
-/* Links */
 body.kryptos-search-theme a {
   color: var(--accent) !important;
 }
+
 body.kryptos-search-theme .kryptos-card a,
 body.kryptos-search-theme .kryptos-card-title {
   color: var(--text-main) !important;
 }
 
-/* In-page search bar (Brave's own) — background theme match */
 body.kryptos-search-theme form input[type="search"],
 body.kryptos-search-theme form input[name="q"] {
   background: var(--bg-chip) !important;
@@ -212,9 +205,7 @@ body.kryptos-search-theme form input[name="q"] {
         if (document.querySelector('.kryptos-header')) return;
         var header = document.createElement('div');
         header.className = 'kryptos-header';
-        header.innerHTML =
-            '<h1 class="kryptos-title">KRYPTOS <span>SEARCH</span></h1>' +
-            '<p class="kryptos-subtitle">Privacy-First Search Engine</p>';
+        header.innerHTML = '<h1 class="kryptos-title">KRYPTOS <span>SEARCH</span></h1><p class="kryptos-subtitle">Privacy-First Search Engine</p>';
 
         var anchor = document.querySelector('[data-type="web"]') ||
                      document.querySelector('.snippet') ||
@@ -232,8 +223,8 @@ body.kryptos-search-theme form input[name="q"] {
         for (var i = 0; i < nodes.length; i++) {
             var n = nodes[i];
             if (n.children.length > 0) continue;
-            var txt = (n.textContent || '').trim();
-            if (/^about\s+[\d,]+\s+results?$/i.test(txt)) {
+            var txt = (n.textContent || '').trim().toLowerCase();
+            if (txt.indexOf('about') === 0 && txt.indexOf('result') > 0 && txt.length < 60) {
                 n.classList.add('kryptos-count');
                 return;
             }
@@ -320,4 +311,4 @@ body.kryptos-search-theme form input[name="q"] {
     observer.observe(document.documentElement, { childList: true, subtree: true });
 })();
 """.trimIndent()
-}s
+}
