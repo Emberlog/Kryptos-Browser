@@ -1151,6 +1151,15 @@ class MainActivity : AppCompatActivity() {
         if (pendingHttpCheck) return
         val defanged = defangUrl(httpUrl)
 
+        // .onion = Tor hidden service — HTTP is expected & encrypted by Tor
+        if (Uri.parse(defanged).host?.endsWith(".onion", ignoreCase = true) == true) {
+            if (this::webView.isInitialized) {
+                webView.visibility = View.VISIBLE
+                webView.loadUrl(defanged)
+            }
+            return
+        }
+
         // Tor mode: IP leak avoid — availability check skip, seedha dangerous dialog
         if (AppPreferences.isTorEnabled(this) && TorManager.isTorRunning()) {
             showDangerousSiteDialog(defanged)
